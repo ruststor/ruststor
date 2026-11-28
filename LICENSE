@@ -1,0 +1,46 @@
+Copyright (c) 2026 HoanNV (RustStor). All Rights Reserved.
+
+PROPRIETARY LICENSE — DOCUMENTATION AND TECHNICAL MATERIALS
+
+This repository contains proprietary architecture specifications, technical
+documentation, benchmark reports, presentations, diagrams, and related
+materials ("Materials") for the RustStor Software-Defined Storage (SDS)
+platform.
+
+1. Ownership and Reservation of Rights
+All title, ownership rights, and intellectual property rights in and to the
+Materials and the RustStor software remain exclusively with the copyright
+holder. Except as expressly stated in this License, no rights or licenses are
+granted by implication, estoppel, or otherwise.
+
+2. Permitted Viewing
+You may view the Materials in this repository through GitHub solely for
+personal evaluation, technical review, and informational purposes, subject to
+GitHub's Terms of Service.
+
+3. Restrictions
+Without prior written authorization from the copyright holder, you may NOT:
+  (a) copy, reproduce, mirror, publish, or redistribute the Materials in whole
+      or in part;
+  (b) modify, translate, adapt, or create derivative works based on the
+      Materials;
+  (c) use the Materials, benchmark data, or architectural designs for any
+      commercial purpose, competitive product development, or commercial
+      training/dataset ingestion;
+  (d) remove, alter, or obscure any copyright, trademark, or proprietary
+      notices contained in the Materials.
+
+4. No Source Code License
+This repository does NOT distribute RustStor source code, binaries, or any
+open-source software license. The RustStor storage engine and all associated
+components are proprietary software governed by separate commercial license
+agreements.
+
+5. No Warranty
+THE MATERIALS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
+
+6. Commercial Licensing & Inquiries
+For enterprise evaluation, Proof-of-Concept (POC) access, or commercial
+licensing inquiries, please contact: hoannv46@gmail.com

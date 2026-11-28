@@ -1,0 +1,25 @@
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Secrets & local environment files
+.env
+.env.*
+*.pem
+*.key
+*.crt
+*secret*
+*credential*
+
+# Build & temporary artifacts
+*.tmp
+*.bak
+*.log
+__pycache__/
+*.pyc
+target/
