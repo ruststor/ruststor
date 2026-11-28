@@ -6,7 +6,7 @@
 
 **Ultra-High-Performance Distributed Block Storage Written in 100% Rust for Databases, OpenStack, Kubernetes & Enterprise Cloud**
 
-*Dual-Stack RDMA RoCEv2 & QUIC · `io_uring` Raw NVMe (`RSDISK01`) · OpenRaft Consensus · $O(1)$ Snapshot Lineage · SIMD EC & `RS64` Compression · Native QEMU / Cinder / CSI*
+*Dual-Stack RDMA RoCEv2 & QUIC · `io_uring` Raw NVMe (`RSDISK01`) · OpenRaft Consensus · O(1) Snapshot Lineage · SIMD EC & `RS64` Compression · Native QEMU / Cinder / CSI*
 
 <br/>
 
