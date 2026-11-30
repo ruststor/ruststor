@@ -10,6 +10,7 @@
 
 <br/>
 
+<a href="https://ruststor.com"><img src="https://img.shields.io/badge/website-ruststor.com-f97316" height="20" alt="Website"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-e05d44" height="20" alt="License"></a>
 <a href="ROADMAP.md"><img src="https://img.shields.io/badge/release-Architecture%20%26%20Benchmarks%20Preview-007ec6" height="20" alt="Status"></a>
 <a href="docs/architecture/02-system-architecture.md"><img src="https://img.shields.io/badge/language-100%25%20Rust-e4572e?logo=rust&logoColor=white" height="20" alt="Language"></a>
