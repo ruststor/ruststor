@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>RustStor — Block Storage. Never Blocked.</title>
+    <meta
+      name="description"
+      content="Sub-millisecond distributed NVMe software-defined block storage engineered in 100% Rust. Dual-Stack RDMA RoCEv2 &amp; QUIC, zero-partition io_uring raw NVMe, OpenRaft, OpenStack &amp; Kubernetes CSI."
+    />
+    <meta property="og:title" content="RustStor — Block Storage. Never Blocked." />
+    <meta
+      property="og:description"
+      content="394k 4K Read IOPS, 25 µs Q1T1 RDMA latency, 182k 4K RF=3 Write IOPS, 0% corruption across 2,355+ chaos soak cycles. Built in 100% Rust."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="site-logo" href="#" aria-label="RustStor home">
+          <img class="logo-mark" src="favicon.svg" alt="" width="28" height="28" />
+          <span>ruststor</span>
+          <span class="version-pill">v1.2.149</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary">
+          <button
+            class="menu-button"
+            type="button"
+            popovertarget="site-menu"
+            popovertargetaction="toggle"
+            aria-controls="site-menu"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" />
+            </svg>
+            <span>Menu</span>
+          </button>
+
+          <ul id="site-menu" class="site-menu" popover="auto">
+            <li><a href="#architecture">Architecture</a></li>
+            <li><a href="#benchmarks">Benchmarks</a></li>
+            <li><a href="#cli">CLI</a></li>
+            <li><a href="#ecosystem">OpenStack &amp; K8s</a></li>
+            <li><a href="#qualification">Qualification</a></li>
+            <li><a href="#roadmap">Roadmap</a></li>
+            <li>
+              <a class="nav-cta" href="https://github.com/hoannv46/ruststor" target="_blank" rel="noopener noreferrer">
+                GitHub Docs &rarr;
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- HERO (Above the fold) -->
+      <section class="hero">
+        <div class="container hero-inner">
+          <div class="eyebrow">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>RustStor v1.2.149 &middot; 100% Rust &middot; 15/15 Production Gates Passed</span>
+          </div>
+
+          <h1>
+            Block Storage.<br />
+            <span class="gradient-text">Never Blocked.</span>
+          </h1>
+
+          <p class="hero-lead">
+            Distributed NVMe software-defined block storage engineered from scratch in <strong>100% Rust</strong>.
+            Delivering <strong>hardware SAN latency on commodity NVMe</strong> via Dual-Stack RDMA RoCEv2 &amp; QUIC,
+            zero-partition <code>io_uring</code> raw disks (<code>RSDISK01</code>), and built-in OpenRaft consensus.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="https://github.com/hoannv46/ruststor" target="_blank" rel="noopener noreferrer">
+              Explore Architecture &amp; Benchmarks
+            </a>
+            <a class="btn btn-secondary" href="mailto:hoannv46@gmail.com?subject=RustStor%20Enterprise%20Evaluation%20%2F%20POC">
+              Request Enterprise POC
+            </a>
+          </div>
+
+          <div class="hero-badges" aria-label="Core technologies">
+            <span class="tech-tag">RDMA RoCEv2 + QUIC mTLS</span>
+            <span class="tech-tag">io_uring Fixed Buffers</span>
+            <span class="tech-tag">OpenRaft (Zero etcd)</span>
+            <span class="tech-tag">SIMD EC 2+1 / 4+2 / 8+4</span>
+            <span class="tech-tag">RS64 LZ4 / Zstd</span>
+            <span class="tech-tag">Native QEMU / Cinder / CSI v1.9</span>
+          </div>
+        </div>
+
+        <div class="container">
+          <div class="kpi-grid">
+            <article class="kpi-card">
+              <div class="kpi-value accent">394,390</div>
+              <div class="kpi-label">4K Random Read IOPS</div>
+              <div class="kpi-sub">4-Node / 8-OSD RoCEv2 &middot; P50 63 &micro;s &middot; P99 205 &micro;s</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-value cyan">25 &micro;s</div>
+              <div class="kpi-label">Q1T1 4K Read P50</div>
+              <div class="kpi-sub">RDMA RoCEv2 &middot; 21,861 IOPS &middot; P99 155 &micro;s</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-value accent">182,277</div>
+              <div class="kpi-label">4K RF=3 Write IOPS</div>
+              <div class="kpi-sub">16.24 GB/s raw 1M write &middot; P50 157–177 &micro;s</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-value emerald">0% Loss</div>
+              <div class="kpi-label">2,355+ Chaos Soak Cycles</div>
+              <div class="kpi-sub">15/15 Gates &middot; 20/20 Split-Brain Netns &middot; 0 Panics</div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ARCHITECTURE -->
+      <section id="architecture" class="section section-deferred">
+        <div class="container">
+          <div class="section-head">
+            <p class="section-kicker">Architecture</p>
+            <h2>Decoupled planes. Zero-copy from NVMe to wire.</h2>
+            <p>
+              RustStor separates consensus, management, and data paths across 17 modular Rust crates so heavy
+              observability or rebalancing never stalls Raft quorum or client tail latency.
+            </p>
+          </div>
+
+          <div class="arch-schematic" aria-label="RustStor 4-plane architecture overview">
+            <div class="arch-tier">
+              <div class="arch-tier-title">1. Client &amp; Block Access Layer (Zero-Alloc Gateways &amp; In-Process Smart Client)</div>
+              <div class="arch-chips">
+                <span class="arch-chip">Native QEMU (ruststor:// dlopen)</span>
+                <span class="arch-chip">OpenStack Cinder (v2.1 DR)</span>
+                <span class="arch-chip">Kubernetes CSI v1.9</span>
+                <span class="arch-chip">NVMe-oF/TCP (ANA Multipath)</span>
+                <span class="arch-chip">VDUSE VirtIO-blk</span>
+                <span class="arch-chip">NBD Server</span>
+                <span class="arch-chip">Native FIO Engine</span>
+                <span class="arch-chip">O(1) AncestorLineageCache</span>
+              </div>
+            </div>
+
+            <div class="arch-split">
+              <div class="arch-tier">
+                <div class="arch-tier-title">2. Control Plane (MON &mdash; Pure OpenRaft Quorum)</div>
+                <div class="arch-chips">
+                  <span class="arch-chip">OpenRaft v0.9 (Zero etcd)</span>
+                  <span class="arch-chip">SubscribeClusterMap Push</span>
+                  <span class="arch-chip">Monotonic Leases &amp; Fencing</span>
+                  <span class="arch-chip">Slow-Disk &amp; Flap Dampening</span>
+                </div>
+              </div>
+              <div class="arch-tier">
+                <div class="arch-tier-title">3. Management Plane (MGR &mdash; Out-of-Quorum Active/Standby)</div>
+                <div class="arch-chips">
+                  <span class="arch-chip">Smart PG Upmap Balancer</span>
+                  <span class="arch-chip">Auto-Healing Scrubber</span>
+                  <span class="arch-chip">Native Orchestrator (rsorch)</span>
+                  <span class="arch-chip">rs-mirror DR &amp; Prometheus</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="arch-tier accent-tier">
+              <div class="arch-tier-title">4. Data Plane (OSD Thread-per-Core &mdash; Dual-Stack RDMA RoCEv2 &amp; QUIC mTLS)</div>
+              <div class="arch-chips">
+                <span class="arch-chip">RSDISK01 Raw NVMe (0 FS)</span>
+                <span class="arch-chip">io_uring O_DIRECT / IOPOLL / SQPOLL</span>
+                <span class="arch-chip">Two-Phase Stage-Commit WAL</span>
+                <span class="arch-chip">HybridMetadataStore + moka W-TinyLFU</span>
+                <span class="arch-chip">SIMD RS EC (2+1 / 4+2 / 8+4)</span>
+                <span class="arch-chip">RS64 64 KiB LZ4 / Zstd</span>
+                <span class="arch-chip">ZNS &amp; NVMe Passthrough</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bento-grid">
+            <article class="card">
+              <span class="card-tag">Storage Engine</span>
+              <h3>Zero-Filesystem Raw NVMe (<code>RSDISK01</code>)</h3>
+              <p>
+                One whole NVMe namespace per OSD with zero partitions and zero filesystems. Bounded <code>io_uring</code>
+                Registered Buffers directly address <code>META</code>, <code>WAL</code>, and <code>DATA</code> regions with
+                Two-Phase Stage-Commit and Big-Redirect.
+              </p>
+              <a class="card-link" href="https://github.com/hoannv46/ruststor/blob/main/docs/architecture/03-raw-nvme-disk-layout.md" target="_blank" rel="noopener noreferrer">
+                Read 03-raw-nvme-disk-layout.md &rarr;
+              </a>
+            </article>
+
+            <article class="card">
+              <span class="card-tag cyan">Transport</span>
+              <h3>Dual-Stack RDMA RoCEv2 &amp; QUIC mTLS</h3>
+              <p>
+                Native <code>ibverbs</code> RC Queue-Pairs (Two-Sided &amp; One-Sided <code>RDMA_WRITE_WITH_IMM</code>) with
+                Dekker-safe <code>AsyncFd</code> CQ and automatic NUMA pinning—falling back seamlessly to encrypted QUIC
+                (0-RTT disabled for write replay safety).
+              </p>
+              <a class="card-link" href="https://github.com/hoannv46/ruststor/blob/main/docs/architecture/05-rdma-rocev2-and-numa.md" target="_blank" rel="noopener noreferrer">
+                Read 05-rdma-rocev2-and-numa.md &rarr;
+              </a>
+            </article>
+
+            <article class="card">
+              <span class="card-tag emerald">Data Protection</span>
+              <h3>SIMD Erasure Coding &amp; <code>RS64</code> Compression</h3>
+              <p>
+                Single-core SIMD Reed-Solomon EC (<code>2+1</code>, <code>4+2</code>, <code>8+4</code>) at up to
+                <strong>3.51 GiB/s</strong> with auto read-repair, paired with 64 KiB sub-block LZ4/Zstd framing that
+                accelerates 4 KiB RMW by <strong>14.0&times;&ndash;20.5&times;</strong>.
+              </p>
+              <a class="card-link" href="https://github.com/hoannv46/ruststor/blob/main/docs/benchmarks/05-erasure-coding-and-rs64-compression.md" target="_blank" rel="noopener noreferrer">
+                Read 05-erasure-coding-and-rs64-compression.md &rarr;
+              </a>
+            </article>
+
+            <article class="card">
+              <span class="card-tag">Snapshots &amp; Clones</span>
+              <h3>O(1) Deep Snapshot Lineage Cache</h3>
+              <p>
+                Zero-copy Redo-Model snapshots, lease-fenced destructive rollback, atomic Multi-Volume Group Snapshots,
+                and <code>AncestorLineageCache</code> delivering flat O(1) reads across 16 snapshot layers
+                (<strong>8.1&times;&ndash;15.2&times;</strong> speedup).
+              </p>
+              <a class="card-link" href="https://github.com/hoannv46/ruststor/blob/main/docs/architecture/09-snapshots-clones-and-lineage-cache.md" target="_blank" rel="noopener noreferrer">
+                Read 09-snapshots-clones-and-lineage-cache.md &rarr;
+              </a>
+            </article>
+
+            <article class="card">
+              <span class="card-tag cyan">Zero-Trust Security</span>
+              <h3>Per-Volume Envelope &amp; Whole-Disk LUKS2</h3>
+              <p>
+                Client-side <code>ChaCha20-256 + HMAC-SHA256</code> per-volume envelope encryption with O(1) KEK rotation
+                and instant crypto-shredding, plus whole-disk <code>LUKS2</code> + HashiCorp Vault Transit KMS and
+                fail-closed gRPC/REST RBAC.
+              </p>
+              <a class="card-link" href="https://github.com/hoannv46/ruststor/blob/main/docs/architecture/08-volume-management-and-encryption.md" target="_blank" rel="noopener noreferrer">
+                Read 08-volume-management-and-encryption.md &rarr;
+              </a>
+            </article>
+
+            <article class="card">
+              <span class="card-tag emerald">Control &amp; Ops</span>
+              <h3>Built-in OpenRaft &amp; Native Orchestrator</h3>
+              <p>
+                No external <code>etcd</code> cluster to maintain. Out-of-quorum <code>rs-mgr</code> drives zero-backfill
+                Primary PG Upmap balancing, P0&ndash;P3 auto-healing bit-rot scrubbing, 4-wave rolling upgrades, and
+                <code>rs-mirror</code> Async DR.
+              </p>
+              <a class="card-link" href="https://github.com/hoannv46/ruststor/blob/main/docs/architecture/06-mon-mgr-control-plane.md" target="_blank" rel="noopener noreferrer">
+                Read 06-mon-mgr-control-plane.md &rarr;
+              </a>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- BENCHMARKS -->
+      <section id="benchmarks" class="section section-deferred">
+        <div class="container">
+          <div class="section-head">
+            <p class="section-kicker">Verified Bare-Metal Benchmarks</p>
+            <h2>Real NVMe Gen5 hardware numbers. Zero synthetic claims.</h2>
+            <p>
+              Measured on physical bare-metal Dell ISE PS1010 NVMe clusters over Dual-Plane Broadcom RoCEv2 LAG
+              (<code>v1.2.138</code> Waves 10&ndash;14).
+            </p>
+          </div>
+
+          <div class="bar-grid">
+            <div class="bar-panel">
+              <h3>Cluster 4K IOPS Saturation (Dual-Plane RoCEv2, RF=3)</h3>
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span>4K Rand-Read (4-Node / 8-OSD, 48W)</span>
+                  <code>394,390 IOPS</code>
+                </div>
+                <div class="bar-track"><div class="bar-fill cyan" style="width: 100%"></div></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span>4K Rand-Read (3-Node / 6-OSD, 16W)</span>
+                  <code>326,461 IOPS</code>
+                </div>
+                <div class="bar-track"><div class="bar-fill cyan" style="width: 83%"></div></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span>4K Rand-Read + Inline LZ4 (16W)</span>
+                  <code>326,438 IOPS</code>
+                </div>
+                <div class="bar-track"><div class="bar-fill emerald" style="width: 83%"></div></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span>4K Seq-Write RF=3 (4-Node / 8-OSD, 48W)</span>
+                  <code>182,277 IOPS</code>
+                </div>
+                <div class="bar-track"><div class="bar-fill" style="width: 46%"></div></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span>4K Rand-Write RF=3 (3-Node / 6-OSD, 16W)</span>
+                  <code>95,657 IOPS</code>
+                </div>
+                <div class="bar-track"><div class="bar-fill" style="width: 24%"></div></div>
+              </div>
+            </div>
+
+            <div class="bar-panel">
+              <h3>Large-Block &amp; Enterprise Data Services Throughput</h3>
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span>1M Seq-Write Raw RF=3 Fabric (32W)</span>
+                  <code>16.24 GB/s</code>
+                </div>
+                <div class="bar-track"><div class="bar-fill" style="width: 100%"></div></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span>64K TRIM Reclamation (3-Node, 16W)</span>
+                  <code>8.24 GB/s</code>
+                </div>
+                <div class="bar-track"><div class="bar-fill emerald" style="width: 51%"></div></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span>64K Rand-Read + Inline LZ4 (16W)</span>
+                  <code>6.77 GB/s</code>
+                </div>
+                <div class="bar-track"><div class="bar-fill cyan" style="width: 42%"></div></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span>1M Rand-Read Logical (4-Node, 32W)</span>
+                  <code>5.73 GB/s</code>
+                </div>
+                <div class="bar-track"><div class="bar-fill cyan" style="width: 35%"></div></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span>64K Full-Stripe Read EC RS(4+2)</span>
+                  <code>2.69 GB/s</code>
+                </div>
+                <div class="bar-track"><div class="bar-fill emerald" style="width: 17%"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div tabindex="0" role="region" aria-labelledby="bench-table-caption" class="table-wrapper">
+            <table class="data-table">
+              <caption id="bench-table-caption">
+                Verified RustStor Bare-Metal Benchmark Summary (Dual-Plane RoCEv2 RDMA, Dell ISE PS1010 NVMe)
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Workload</th>
+                  <th scope="col">Topology</th>
+                  <th scope="col">Throughput</th>
+                  <th scope="col">P50 Latency</th>
+                  <th scope="col">P99 Latency</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">4K Rand-Read (Q1T1)</th>
+                  <td>3-Node / 6-OSD</td>
+                  <td><strong>21,861 IOPS</strong></td>
+                  <td><code>25 &micro;s</code></td>
+                  <td><code>155 &micro;s</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">4K Rand-Write RF=3 (Q1T1)</th>
+                  <td>3-Node / 6-OSD</td>
+                  <td><strong>4,667 IOPS</strong></td>
+                  <td><code>199 &micro;s</code></td>
+                  <td><code>389 &micro;s</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">4K Rand-Read (16W, v1.2.138)</th>
+                  <td>3-Node / 6-OSD</td>
+                  <td><span class="cell-val"><strong>326,461 IOPS</strong> <span class="cell-sub">(1.25 GB/s)</span></span></td>
+                  <td><code>45 &micro;s</code></td>
+                  <td><code>66 &micro;s</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">4K Seq-Write RF=3 (16W)</th>
+                  <td>3-Node / 6-OSD</td>
+                  <td><span class="cell-val"><strong>99,048 IOPS</strong> <span class="cell-sub">(387 MB/s)</span></span></td>
+                  <td><code>157 &micro;s</code></td>
+                  <td><code>279 &micro;s</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">4K Rand-Write RF=3 (16W)</th>
+                  <td>3-Node / 6-OSD</td>
+                  <td><span class="cell-val"><strong>95,657 IOPS</strong> <span class="cell-sub">(374 MB/s)</span></span></td>
+                  <td><code>176 &micro;s</code></td>
+                  <td><code>338 &micro;s</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">4K Rand-Read Aggregate (48W)</th>
+                  <td>4-Node / 8-OSD</td>
+                  <td><span class="cell-val"><strong>394,390 IOPS</strong> <span class="cell-sub">(1.50 GB/s)</span></span></td>
+                  <td><code>63 &micro;s</code></td>
+                  <td><code>205 &micro;s</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">64K Full-Stripe Read EC RS(4+2)</th>
+                  <td>4-Node / 8-OSD</td>
+                  <td><span class="cell-val"><strong>2.69 GB/s</strong> <span class="cell-sub">(1.5&times; overhead)</span></span></td>
+                  <td><code>353 &micro;s</code></td>
+                  <td><code>667 &micro;s</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="bench-links">
+            <a class="doc-pill" href="https://github.com/hoannv46/ruststor/blob/main/docs/benchmarks/01-cluster-saturation-and-data-services.md" target="_blank" rel="noopener noreferrer">
+              01-cluster-saturation-and-data-services.md
+            </a>
+            <a class="doc-pill" href="https://github.com/hoannv46/ruststor/blob/main/docs/benchmarks/02-rdma-vs-quic-latency.md" target="_blank" rel="noopener noreferrer">
+              02-rdma-vs-quic-latency.md
+            </a>
+            <a class="doc-pill" href="https://github.com/hoannv46/ruststor/blob/main/docs/benchmarks/06-qemu-vm-and-database-workloads.md" target="_blank" rel="noopener noreferrer">
+              06-qemu-vm-and-database-workloads.md
+            </a>
+            <a class="doc-pill" href="https://github.com/hoannv46/ruststor/blob/main/docs/benchmarks/07-sds-and-enterprise-san-comparison.md" target="_blank" rel="noopener noreferrer">
+              07-sds-and-enterprise-san-comparison.md
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- LIVE CLI SHOWCASE (Interactive Accessible Tabs) -->
+      <section id="cli" class="section section-deferred">
+        <div class="container">
+          <div class="section-head">
+            <p class="section-kicker">Operations &amp; Observability</p>
+            <h2>Built for SREs who live in the terminal.</h2>
+            <p>
+              Inspect Dual-Plane RDMA telemetry, live recovery ETAs, per-daemon RSS bounds, pool quotas, and PG Upmap
+              scoring directly from <code>rsadmin</code> (plain text or <code>--json</code>).
+            </p>
+          </div>
+
+          <div class="cli-shell">
+            <div class="cli-bar">
+              <div class="tablist" focusgroup="tablist nomemory" role="tablist" aria-label="rsadmin CLI output examples">
+                <button type="button" role="tab" id="tab-status" aria-selected="true" focusgroupstart>
+                  cluster status
+                </button>
+                <button type="button" role="tab" id="tab-ps" aria-selected="false">
+                  rsadmin ps
+                </button>
+                <button type="button" role="tab" id="tab-df" aria-selected="false">
+                  rsadmin df
+                </button>
+                <button type="button" role="tab" id="tab-balancer" aria-selected="false">
+                  balancer status
+                </button>
+              </div>
+              <button type="button" id="copy-cli-btn" class="copy-btn">Copy</button>
+            </div>
+
+            <div class="tabpanels-stack">
+              <div role="tabpanel" aria-labelledby="tab-status" tabindex="0">
+                <div class="tabpanel-inner">
+<pre><span class="t-prompt">$ rsadmin cluster status</span>
+  <span class="t-key">cluster:</span>
+    id:     7c9e6679-7425-40de-944b-e07fc1f90ae7
+    health: <span class="t-ok">HEALTH_OK</span>
+            <span class="t-ok">[OK]</span> cluster is fully operational and healthy
+
+  <span class="t-key">services:</span>
+    mon: 3 daemons, quorum leader mon.1 (203.0.113.11:6001), followers mon.2, mon.3 (epoch 1428)
+    mgr: rs-mgr-1(active, since 14d), standbys: rs-mgr-2, rs-mgr-3 [203.0.113.11:8081, pid 11054]
+         modules: balancer: on (upmap, score: 0.000), prometheus: on (203.0.113.11:8081), scrub: active
+    osd: 8 osds: 8 up, 8 in (100% Dell ISE PS1010 RI U.2)
+         transport (public  203.0.113.0/24): 8 rdma, 0 quic (client &amp; control path)
+         transport (cluster 198.51.100.0/24): 8 rdma, 0 quic (replication &amp; recovery path, auto fallback ready)
+    gateways:
+         vduse: 4 active | nbd: 2 active | nvme-gw: 2 active
+
+  <span class="t-key">data:</span>
+    pools:   2 pools (default_pool: RF=3, min_size=2; ec_4_2_pool: RF=6, min_size=4), 384 pgs
+    objects: 1,248,640 objects, 4.76 TiB logical (12.14 TiB raw allocated)
+    usage:   12.14 TiB used, 110.74 TiB / 122.88 TiB avail (9.88% full)
+    pgs:     384 active+clean
+
+  <span class="t-key">io:</span>
+    client:          1.28 GiB/s rd, 386.9 MiB/s wr, 326461 op/s rd, 99048 op/s wr (lat p50: &lt;100&micro;s, p99: 100-500&micro;s)
+    public_network:  412.4 MiB/s rx, 1.31 GiB/s tx (203.0.113.0/24)
+    cluster_network: 794.1 MiB/s rx, 796.3 MiB/s tx (198.51.100.0/24)
+
+  <span class="t-key">workers:</span>
+    balancer:   active (pg_upmap evaluation active, mode: upmap, score: 0.000)
+    scrubber:   active (1248640 scrubbed, 0 repaired, rate: 285 obj/s | 1.1 GiB/s)
+    backfill:   active (priority recovery governor, 0/16 slots active, 0 degraded objects)
+    governor:   active (memory cache bounds, RSS 13.2 GiB / 64.0 GiB [20.6%])
+    mesh:       active (public: 8 rdma / 0 quic | cluster: 8 rdma / 0 quic osds, 0 fallbacks)</pre>
+                </div>
+              </div>
+
+              <div role="tabpanel" aria-labelledby="tab-ps" hidden="until-found">
+                <div class="tabpanel-inner">
+<pre><span class="t-prompt">$ rsadmin ps</span>
+================================================================================
+            RUSTSTOR CLUSTER DAEMONS &amp; BACKGROUND PROCESSES MATRIX
+================================================================================
+DAEMON   HOST / ADDRESS       ROLE      STATE         VERSION  PID    MEM USED  MEM LIMIT  AGE     DETAILS
+mon.1    203.0.113.11:6001    Leader    <span class="t-ok">UP (Quorum)</span>   1.2.149  10421  43.0 MiB  512.0 MiB  14d 6h  Term: 12, Commit: 84219
+mon.2    203.0.113.12:6001    Follower  <span class="t-ok">UP (Quorum)</span>   1.2.149  10423  32.5 MiB  512.0 MiB  14d 6h  Term: 12, Commit: 84219
+mon.3    203.0.113.13:6001    Follower  <span class="t-ok">UP (Quorum)</span>   1.2.149  10425  32.6 MiB  512.0 MiB  14d 6h  Term: 12, Commit: 84219
+mgr.1    203.0.113.11:8081    Active    <span class="t-ok">UP (Active)</span>   1.2.149  11054  11.6 MiB  1.0 GiB    14d 6h  reconciler=ACTIVE, balancer=upmap
+osd.1    node-1:6101          OSD       <span class="t-ok">UP / IN</span>       1.2.149  12001  1.61 GiB  8.0 GiB    14d 6h  rdma/rdma, numa=1, pgs=144
+osd.2    node-1:6102          OSD       <span class="t-ok">UP / IN</span>       1.2.149  12002  1.58 GiB  8.0 GiB    14d 6h  rdma/rdma, numa=1, pgs=144
+osd.3    node-2:6101          OSD       <span class="t-ok">UP / IN</span>       1.2.149  12003  1.51 GiB  8.0 GiB    14d 6h  rdma/rdma, numa=1, pgs=144
+osd.4    node-2:6102          OSD       <span class="t-ok">UP / IN</span>       1.2.149  12004  1.56 GiB  8.0 GiB    14d 6h  rdma/rdma, numa=1, pgs=144</pre>
+                </div>
+              </div>
+
+              <div role="tabpanel" aria-labelledby="tab-df" hidden="until-found">
+                <div class="tabpanel-inner">
+<pre><span class="t-prompt">$ rsadmin df</span>
+--- RAW STORAGE ---
+&#9581;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9516;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9516;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9516;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9582;
+&#9474; TOTAL RAW &#9474; AVAIL RAW &#9474; USED RAW &#9474; % RAW USED &#9474;
+&#9500;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9532;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9532;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9532;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9508;
+&#9474; 122.9 TiB &#9474; 110.7 TiB &#9474; 12.1 TiB &#9474; 9.88%      &#9474;
+&#9584;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9524;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9524;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9524;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9583;
+
+--- POOLS ---
+&#9581;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9516;&#9472;&#9472;&#9472;&#9472;&#9516;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9516;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9516;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9516;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9516;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9516;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9516;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9516;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9582;
+&#9474; POOL         &#9474; ID &#9474; TYPE         &#9474; SIZE &#9474; STORED  &#9474; OBJECTS &#9474; RAW USED &#9474; MAX AVAIL &#9474; QUOTA BYTES &#9474; % USED &#9474;
+&#9500;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9532;&#9472;&#9472;&#9472;&#9472;&#9532;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9532;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9532;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9532;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9532;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9532;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9532;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9532;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9508;
+&#9474; default_pool &#9474; 1  &#9474; replicated   &#9474; 3    &#9474; 3.18 TiB&#9474; 833617  &#9474; 9.54 TiB &#9474; 36.9 TiB  &#9474; unlimited   &#9474; 7.93%  &#9474;
+&#9474; ec_4_2_pool  &#9474; 2  &#9474; erasure(4+2) &#9474; 6    &#9474; 1.58 TiB&#9474; 415023  &#9474; 2.37 TiB &#9474; 73.8 TiB  &#9474; 20.0 TiB    &#9474; 7.90%  &#9474;
+&#9584;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9524;&#9472;&#9472;&#9472;&#9472;&#9524;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9524;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9524;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9524;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9524;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9524;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9524;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9524;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9472;&#9583;</pre>
+                </div>
+              </div>
+
+              <div role="tabpanel" aria-labelledby="tab-balancer" hidden="until-found">
+                <div class="tabpanel-inner">
+<pre><span class="t-prompt">$ rsadmin balancer status</span>
+=== Smart Balancer Status &amp; Scoring Matrix ===
+Mode:               upmap
+Optimization Score: 0.000 (target: &lt; 0.050) [<span class="t-ok">OPTIMAL</span>]
+Primary PG Score:   0.000 (target: &lt; 0.050) [<span class="t-ok">OPTIMAL</span>]
+Pending Moves:      0
+Optimized PGs:      12
+Active Window:      00:00 - 24:00 (24/7)
+
+--- Host &amp; Node Distribution ---
+Host: node-1       | 288 PGs (96  Primaries)
+Host: node-2       | 288 PGs (96  Primaries)
+Host: node-3       | 288 PGs (96  Primaries)
+Host: node-4       | 288 PGs (96  Primaries)</pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- OPENSTACK & KUBERNETES ECOSYSTEM -->
+      <section id="ecosystem" class="section section-deferred">
+        <div class="container">
+          <div class="section-head">
+            <p class="section-kicker">Cloud &amp; Virtualization Ecosystem</p>
+            <h2>First-class OpenStack, Kubernetes &amp; KVM integration.</h2>
+            <p>
+              Drop directly into production OpenStack (<code>2024.2</code> Dalmatian &ndash; <code>2026.2</code> Hibiscus)
+              and Kubernetes clusters without intermediate proxy bottlenecks.
+            </p>
+          </div>
+
+          <div class="split-2">
+            <article class="card">
+              <span class="card-tag">OpenStack Cinder &amp; Native QEMU</span>
+              <h3>Complete Production Cinder Feature Parity</h3>
+              <ul class="check-list">
+                <li><span class="check-mark">&#10003;</span><span><strong>Dual-Mode Protocol:</strong> Native in-process QEMU/Libvirt (<code>dlopen("libclient.so")</code>, ~20&ndash;35 &micro;s KVM overhead) or NVMe-oF ANA multipathing.</span></li>
+                <li><span class="check-mark">&#10003;</span><span><strong>Glance O(1) Fast-Clone &amp; Live Migration:</strong> Zero-copy image boot + seamless lease handover across Compute Nodes.</span></li>
+                <li><span class="check-mark">&#10003;</span><span><strong>Cinder Replication v2.1 DR:</strong> <code>failover_host</code> backed by <code>rs-mirror</code> snapshot-diff replication &amp; non-disruptive DR drills.</span></li>
+                <li><span class="check-mark">&#10003;</span><span><strong>Enterprise Operations:</strong> Multi-attach (Oracle RAC/OCFS2), atomic Consistency Groups (Nova Freeze/Thaw), live QoS/compression <code>retype</code>, OSD-to-OSD <code>migrate_volume</code>, and S3 backup streaming.</span></li>
+              </ul>
+              <a class="card-link" href="https://github.com/hoannv46/ruststor/blob/main/docs/architecture/10-openstack-integration.md" target="_blank" rel="noopener noreferrer">
+                Read 10-openstack-integration.md &rarr;
+              </a>
+            </article>
+
+            <article class="card">
+              <span class="card-tag cyan">Kubernetes, NVMe-oF &amp; Linux Block</span>
+              <h3>Cloud-Native &amp; Bare-Metal Block Protocols</h3>
+              <ul class="check-list">
+                <li><span class="check-mark">&#10003;</span><span><strong>Kubernetes CSI v1.9:</strong> Dynamic PVC provisioning, online volume expansion, snapshots/clones, and fail-closed Monitor lifecycle.</span></li>
+                <li><span class="check-mark">&#10003;</span><span><strong>NVMe-oF/TCP with Linux ANA Multipathing:</strong> Zero-downtime gateway failover (<code>kill -9</code> verified with 100% SHA256 canary integrity).</span></li>
+                <li><span class="check-mark">&#10003;</span><span><strong>VDUSE &amp; NBD Zero-Alloc Gateways:</strong> Direct kernel block devices with thin-provisioning <code>TRIM/DISCARD</code> reclamation.</span></li>
+                <li><span class="check-mark">&#10003;</span><span><strong>Native FIO IO Engine (<code>fio_ruststor.so</code>):</strong> True async volume-aware C-ABI benchmarking with zero heap allocation on hot paths.</span></li>
+              </ul>
+              <a class="card-link" href="https://github.com/hoannv46/ruststor/blob/main/docs/architecture/02-system-architecture.md" target="_blank" rel="noopener noreferrer">
+                Read 02-system-architecture.md &rarr;
+              </a>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- QUALIFICATION & ROADMAP -->
+      <section id="qualification" class="section section-deferred">
+        <div class="container">
+          <div class="section-head">
+            <p class="section-kicker">Qualification &amp; Roadmap</p>
+            <h2>Battle-tested under chaos. Focused 100% on block storage.</h2>
+          </div>
+
+          <div class="split-2">
+            <article class="card">
+              <span class="card-tag emerald">Production Qualification</span>
+              <h3>15 / 15 Quality Gates &amp; 72h Burn-In Soak</h3>
+              <ul class="check-list">
+                <li><span class="check-mark">&#10003;</span><span><strong>2,355+ Consecutive Chaos Cycles:</strong> Continuous OSD kills under mixed write/read/TRIM load &rarr; <strong>0 mismatches, 0 panics</strong>, <code>p50 = 5s</code> PG convergence.</span></li>
+                <li><span class="check-mark">&#10003;</span><span><strong>20 / 20 Linux <code>netns</code> Split-Brain Runs:</strong> Two-Phase Stage-Commit quorum fencing with 0% uncommitted write leaks.</span></li>
+                <li><span class="check-mark">&#10003;</span><span><strong>Deterministic Simulation Testing (DST):</strong> Automated regression coverage for complex Raft snapshot &amp; backfill edge cases.</span></li>
+                <li><span class="check-mark">&#10003;</span><span><strong>Zero Resource Drift:</strong> Flat <code>129&ndash;130</code> FDs per OSD and bounded <code>1.35&ndash;2.30 GB</code> RSS across 27,116 telemetry samples.</span></li>
+              </ul>
+              <a class="card-link" href="https://github.com/hoannv46/ruststor/blob/main/docs/qualification/01-production-qualification-and-soak.md" target="_blank" rel="noopener noreferrer">
+                Read 01-production-qualification-and-soak.md &rarr;
+              </a>
+            </article>
+
+            <article id="roadmap" class="card">
+              <span class="card-tag">Strategic Roadmap</span>
+              <h3>From <code>v1.2.149</code> Production to <code>v2.0</code></h3>
+              <ul class="roadmap-list">
+                <li><span class="phase-badge done">v1.2.149</span><span><strong>244/244 Feature Matrix Verified</strong> &mdash; Dual-Plane RoCEv2, RSDISK01, SIMD EC, RS64, O(1) Snapshots, OpenStack v2.1 DR, CSI v1.9.</span></li>
+                <li><span class="phase-badge">v1.3</span><span><strong>Raw NVMe Metadata Engine (RFC 147)</strong>, VDUSE Adaptive Polling &amp; NVMe-oF over RDMA Target/Initiator.</span></li>
+                <li><span class="phase-badge">v1.4</span><span><strong>SPDK User-Space NVMe-oF Target</strong> (&lt; 15 &micro;s gateway tax), SmartNIC/DPU Offload &amp; Consistent-Hash PG Split.</span></li>
+                <li><span class="phase-badge">v2.0</span><span><strong>Synchronous Metro-Cluster Stretch Replication</strong> (zero-RPO) &amp; Multi-Cluster Control Plane Federation.</span></li>
+              </ul>
+              <a class="card-link" href="https://github.com/hoannv46/ruststor/blob/main/ROADMAP.md" target="_blank" rel="noopener noreferrer">
+                Read full ROADMAP.md &rarr;
+              </a>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ENTERPRISE CTA -->
+      <section class="section section-deferred">
+        <div class="container">
+          <div class="cta-box">
+            <div class="cta-copy">
+              <h2>Evaluate RustStor on your NVMe hardware.</h2>
+              <p>
+                Architecture specifications and bare-metal benchmark reports are publicly available on GitHub.
+                RustStor source code is proprietary (All Rights Reserved). Reach out for enterprise POC access,
+                technical briefings, or commercial licensing.
+              </p>
+            </div>
+            <div class="hero-actions" style="margin: 0">
+              <a class="btn btn-primary" href="mailto:hoannv46@gmail.com?subject=RustStor%20Commercial%20Licensing%20%26%20POC">
+                Contact: hoannv46@gmail.com
+              </a>
+              <a class="btn btn-secondary" href="https://github.com/hoannv46/ruststor" target="_blank" rel="noopener noreferrer">
+                View GitHub Repository
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-inner">
+          <div>
+            <strong style="color: var(--text-primary)">RustStor</strong> &mdash; Block Storage. Never Blocked.<br />
+            Copyright &copy; 2026 HoanNV (RustStor). All Rights Reserved.
+          </div>
+          <div class="footer-links">
+            <a href="https://github.com/hoannv46/ruststor" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="https://github.com/hoannv46/ruststor/blob/main/ROADMAP.md" target="_blank" rel="noopener noreferrer">Roadmap</a>
+            <a href="https://github.com/hoannv46/ruststor/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">License</a>
+            <a href="mailto:hoannv46@gmail.com">Contact</a>
+          </div>
+        </div>
+        <p class="trademark-note">
+          RustStor is an independent software project and is not affiliated with or endorsed by the Rust Foundation.
+          All benchmark figures reflect verified bare-metal lab runs documented in the public repository.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
