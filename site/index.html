@@ -18,12 +18,20 @@
       content="394k 4K Read IOPS, 25 µs Q1T1 RDMA latency, 182k 4K RF=3 Write IOPS, 0% corruption across 2,355+ chaos soak cycles. Built in 100% Rust."
     />
     <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content="https://ruststor.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="RustStor — Block Storage. Never Blocked. 394,390 4K Read IOPS, 25 µs Q1T1 RDMA latency, 100% Rust."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="RustStor — Block Storage. Never Blocked." />
     <meta
       name="twitter:description"
       content="Sub-millisecond distributed NVMe block storage written in 100% Rust (RDMA RoCEv2, QUIC, io_uring, OpenRaft, OpenStack Cinder, Kubernetes CSI v1.9)."
     />
+    <meta name="twitter:image" content="https://ruststor.com/og-image.png" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -647,6 +655,18 @@ Host: node-4       | 288 PGs (96  Primaries)</pre>
               </a>
             </article>
           </div>
+
+          <div class="bench-links" aria-label="Open-source integration repositories">
+            <a class="doc-pill" href="https://github.com/ruststor/cinder-driver" target="_blank" rel="noopener noreferrer">
+              Open-Source: ruststor/cinder-driver (Apache-2.0) &rarr;
+            </a>
+            <a class="doc-pill" href="https://github.com/ruststor/kvm-integration" target="_blank" rel="noopener noreferrer">
+              Open-Source: ruststor/kvm-integration (QEMU / Libvirt / Nova / Glance) &rarr;
+            </a>
+            <a class="doc-pill" href="https://github.com/ruststor/deploy" target="_blank" rel="noopener noreferrer">
+              Open-Source: ruststor/deploy (Prometheus / 6 Grafana Dashboards) &rarr;
+            </a>
+          </div>
         </div>
       </section>
 
@@ -723,7 +743,10 @@ Host: node-4       | 288 PGs (96  Primaries)</pre>
             Copyright &copy; 2026 HoanNV (RustStor). All Rights Reserved.
           </div>
           <div class="footer-links">
-            <a href="https://github.com/ruststor/ruststor" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="https://github.com/ruststor" target="_blank" rel="noopener noreferrer">GitHub Org</a>
+            <a href="https://github.com/ruststor/cinder-driver" target="_blank" rel="noopener noreferrer">Cinder Driver</a>
+            <a href="https://github.com/ruststor/kvm-integration" target="_blank" rel="noopener noreferrer">KVM Integration</a>
+            <a href="https://github.com/ruststor/deploy" target="_blank" rel="noopener noreferrer">Observability</a>
             <a href="https://github.com/ruststor/ruststor/blob/main/ROADMAP.md" target="_blank" rel="noopener noreferrer">Roadmap</a>
             <a href="https://github.com/ruststor/ruststor/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">License</a>
             <a href="mailto:hoannv46@gmail.com">Contact</a>

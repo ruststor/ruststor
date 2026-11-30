@@ -196,6 +196,13 @@ All figures below come from internal physical-cluster benchmarks and automated q
 | `01` | [Master Technical Presentation & Architecture Syllabus](docs/presentations/01-technical-architecture-deck.md) | Comprehensive 4-session technical deck covering Storage Core, Data Path/OpenStack Tuning, P99 Incident Engineering, and Hyperscaler Comparison |
 | — | [Strategic Roadmap (`ROADMAP.md`)](ROADMAP.md) | Delivered milestones (`v0.1` → `v1.2.149`) and forward engineering roadmap (`v1.3+` Raw NVMe Metadata Engine, VDUSE Adaptive Polling, NVMe-RDMA, SPDK, DPU Offload, Metro DR) |
 
+### 5. Companion Open-Source Ecosystem (`github.com/ruststor`)
+| Repository | License | Scope |
+| :--- | :--- | :--- |
+| [**`ruststor/cinder-driver`**](https://github.com/ruststor/cinder-driver) | `Apache-2.0` | Official OpenStack Cinder Volume Driver (Native QEMU `ruststor://`, NVMe-oF/TCP ANA multipath, Glance O(1) fast-clone, S3 backup, Cinder Replication v2.1 DR) |
+| [**`ruststor/kvm-integration`**](https://github.com/ruststor/kvm-integration) | `GPL-2.0+` / `LGPL-2.1+` / `Apache-2.0` | Native QEMU `ruststor://` block driver, Libvirt protocol patch, OpenStack Nova & Glance drivers, public C-ABI header, and Ubuntu/UCA `.deb` packaging Dockerfiles |
+| [**`ruststor/deploy`**](https://github.com/ruststor/deploy) | `Apache-2.0` | Production observability stack (Prometheus scrape configs, alert rules, 6 Grafana dashboards, Docker Compose) and declarative `rsorch` cluster specifications |
+
 ---
 
 ## License & Commercial Inquiries
