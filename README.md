@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🚀 `ruststor`
+<img src="assets/branding/ruststor-icon-512.png" width="96" height="96" alt="RustStor Icon" />
+
+# `ruststor`
 
 **Block Storage. Never Blocked.**
 

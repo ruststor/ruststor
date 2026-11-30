@@ -167,8 +167,10 @@ a {
 }
 
 .logo-mark {
-  inline-size: 28px;
-  block-size: 28px;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(249, 115, 22, 0.3);
 }
 
 .version-pill {
