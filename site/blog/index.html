@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Engineering Blog — RustStor</title>
+    <meta
+      name="description"
+      content="Systems engineering deep dives from the RustStor team: RDMA RoCEv2, io_uring raw NVMe, OpenRaft consensus, and bare-metal tail-latency engineering in 100% Rust."
+    />
+    <link rel="canonical" href="https://ruststor.com/blog/" />
+    <meta property="og:site_name" content="RustStor" />
+    <meta property="og:url" content="https://ruststor.com/blog/" />
+    <meta property="og:title" content="Engineering Blog — RustStor" />
+    <meta
+      property="og:description"
+      content="Systems engineering deep dives on RDMA RoCEv2, io_uring raw NVMe, OpenRaft, and sub-millisecond block storage in 100% Rust."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://ruststor.com/og-image.png?v=2" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://ruststor.com/og-image.png?v=2" />
+    <link rel="icon" type="image/png" sizes="64x64" href="../favicon-64.png?v=2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png?v=2" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="blog.css" />
+    <script type="module" src="../app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="site-logo" href="../" aria-label="RustStor home">
+          <img class="logo-mark" src="../favicon-64.png?v=2" alt="" width="32" height="32" />
+          <span>ruststor</span>
+          <span class="version-pill">v1.2.149</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary">
+          <button
+            class="menu-button"
+            type="button"
+            popovertarget="site-menu"
+            popovertargetaction="toggle"
+            aria-controls="site-menu"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" />
+            </svg>
+            <span>Menu</span>
+          </button>
+
+          <ul id="site-menu" class="site-menu" popover="auto">
+            <li><a href="../#architecture">Architecture</a></li>
+            <li><a href="../#benchmarks">Benchmarks</a></li>
+            <li><a href="../#cli">CLI</a></li>
+            <li><a href="../#ecosystem">OpenStack &amp; K8s</a></li>
+            <li><a href="../#faq">FAQ</a></li>
+            <li><a href="./" aria-current="page">Blog</a></li>
+            <li>
+              <a class="nav-cta" href="https://github.com/ruststor/ruststor" target="_blank" rel="noopener noreferrer">
+                GitHub Docs &rarr;
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <section class="blog-hero">
+        <div class="container">
+          <div class="article-shell">
+            <p class="section-kicker">RustStor Engineering Blog</p>
+            <h1 class="article-title">Systems Notes from the NVMe &amp; RDMA Hot Path.</h1>
+            <p class="article-subtitle">
+              Real production incidents, trace-driven root causes, and bare-metal performance engineering
+              in 100% Rust.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="article-body">
+        <div class="container">
+          <div class="post-grid">
+            <article class="post-card">
+              <div class="article-meta">
+                <span class="card-tag cyan">RDMA RoCEv2 &middot; Tokio Internals</span>
+                <span>Published Dec 1, 2026</span>
+                <span>&middot; 8 min read</span>
+              </div>
+              <h2>
+                <a href="tokio-timer-wheel-rdma-25us/">
+                  How a 1,000 &micro;s Tokio Timer-Wheel Trap Collapsed Our Rust RDMA Write Path &mdash; and How a 3-Tier Event-Driven CQ Hit 25 &micro;s
+                </a>
+              </h2>
+              <p>
+                We turned on 100GbE Broadcom RoCEv2 RDMA expecting sub-150 &micro;s writes&mdash;and watched 4K random writes collapse
+                to 871 IOPS at 1,142 &micro;s P50. Here is how live OSD stage tracing caught Tokio&rsquo;s 1 ms timer wheel, how we built
+                a 3-tier <code>ibv_comp_channel</code> + <code>AsyncFd</code> Completion Queue with a Dekker wakeup barrier, and the
+                verified bare-metal numbers (including where QUIC still beat early RDMA).
+              </p>
+              <a class="card-link" href="tokio-timer-wheel-rdma-25us/">
+                Read the full technical deep dive &rarr;
+              </a>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-inner">
+          <div>
+            <strong style="color: var(--text-primary)">RustStor</strong> &mdash; Block Storage. Never Blocked.<br />
+            Copyright &copy; 2026 HoanNV (RustStor). All Rights Reserved.
+          </div>
+          <div class="footer-links">
+            <a href="../">Home</a>
+            <a href="https://github.com/ruststor" target="_blank" rel="noopener noreferrer">GitHub Org</a>
+            <a href="https://github.com/ruststor/ruststor" target="_blank" rel="noopener noreferrer">Docs &amp; Benchmarks</a>
+            <a href="mailto:contact@ruststor.com">Contact</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>How a 1,000 µs Tokio Timer-Wheel Trap Collapsed Our Rust RDMA Write Path — RustStor Engineering</title>
+    <meta
+      name="description"
+      content="Real bare-metal RDMA RoCEv2 incident in Rust: how tokio::time::sleep(100µs) collapsed 4K writes to 871 IOPS, and how a 3-tier ibv_comp_channel + AsyncFd CQ hit 25 µs Q1T1 reads and cut quorum wait by 84.7%."
+    />
+    <link rel="canonical" href="https://ruststor.com/blog/tokio-timer-wheel-rdma-25us/" />
+    <meta property="og:site_name" content="RustStor" />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://ruststor.com/blog/tokio-timer-wheel-rdma-25us/" />
+    <meta
+      property="og:title"
+      content="How a 1,000 µs Tokio Timer-Wheel Trap Collapsed Our Rust RDMA Write Path"
+    />
+    <meta
+      property="og:description"
+      content="Debugging a 1,142 µs RDMA stall on Broadcom 100GbE RoCEv2, building a 3-tier ibv_comp_channel + AsyncFd CQ, and hitting 25 µs Q1T1 4K reads in 100% Rust."
+    />
+    <meta property="og:image" content="https://ruststor.com/blog/tokio-timer-wheel-rdma-25us/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="How a 1,000 µs Tokio Timer-Wheel Trap Collapsed Our Rust RDMA Write Path"
+    />
+    <meta
+      name="twitter:description"
+      content="How a single tokio::time::sleep(100µs) stalled RDMA quorum replication by 1 ms—and how a 3-tier ibv_comp_channel + AsyncFd CQ cut quorum latency by 84.7% and hit 25 µs reads."
+    />
+    <meta name="twitter:image" content="https://ruststor.com/blog/tokio-timer-wheel-rdma-25us/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "How a 1,000 µs Tokio Timer-Wheel Trap Collapsed Our Rust RDMA Write Path — and How a 3-Tier Event-Driven CQ Hit 25 µs",
+        "datePublished": "2026-12-01",
+        "dateModified": "2026-12-01",
+        "author": {
+          "@type": "Person",
+          "name": "HoanNV"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "RustStor",
+          "url": "https://ruststor.com/"
+        },
+        "mainEntityOfPage": "https://ruststor.com/blog/tokio-timer-wheel-rdma-25us/",
+        "image": "https://ruststor.com/blog/tokio-timer-wheel-rdma-25us/og-image.png"
+      }
+    </script>
+    <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-64.png?v=2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=2" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../../styles.css" />
+    <link rel="stylesheet" href="../blog.css" />
+    <script type="module" src="../../app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="site-logo" href="../../" aria-label="RustStor home">
+          <img class="logo-mark" src="../../favicon-64.png?v=2" alt="" width="32" height="32" />
+          <span>ruststor</span>
+          <span class="version-pill">v1.2.149</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary">
+          <button
+            class="menu-button"
+            type="button"
+            popovertarget="site-menu"
+            popovertargetaction="toggle"
+            aria-controls="site-menu"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" />
+            </svg>
+            <span>Menu</span>
+          </button>
+
+          <ul id="site-menu" class="site-menu" popover="auto">
+            <li><a href="../../#architecture">Architecture</a></li>
+            <li><a href="../../#benchmarks">Benchmarks</a></li>
+            <li><a href="../../#cli">CLI</a></li>
+            <li><a href="../../#ecosystem">OpenStack &amp; K8s</a></li>
+            <li><a href="../../#faq">FAQ</a></li>
+            <li><a href="../" aria-current="page">Blog</a></li>
+            <li>
+              <a class="nav-cta" href="https://github.com/ruststor/ruststor" target="_blank" rel="noopener noreferrer">
+                GitHub Docs &rarr;
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <article>
+        <header class="blog-hero">
+          <div class="container">
+            <div class="article-shell">
+              <nav class="breadcrumb" aria-label="Breadcrumb">
+                <a href="../../">RustStor</a>
+                <span aria-hidden="true">/</span>
+                <a href="../">Engineering Blog</a>
+                <span aria-hidden="true">/</span>
+                <span>RDMA &amp; Tokio CQ</span>
+              </nav>
+
+              <h1 class="article-title">
+                How a 1,000 &micro;s Tokio Timer-Wheel Trap Collapsed Our Rust RDMA Write Path &mdash; and How a 3-Tier Event-Driven CQ Hit 25 &micro;s
+              </h1>
+
+              <p class="article-subtitle">
+                Turning on 100GbE Broadcom RoCEv2 RDMA was supposed to slash latency below 150 &micro;s. Instead, 4K writes
+                collapsed to 871 IOPS at 1,142 &micro;s P50. Here is the exact root cause, the 165-line event-driven
+                <code>ibv_comp_channel</code> + <code>AsyncFd</code> fix, and every bare-metal trace before and after.
+              </p>
+
+              <div class="article-meta">
+                <span>By <strong>HoanNV</strong> (RustStor)</span>
+                <span>&middot;</span>
+                <time datetime="2026-12-01">December 1, 2026</time>
+                <span>&middot;</span>
+                <span>8 min read</span>
+                <span>&middot;</span>
+                <a href="https://github.com/ruststor/ruststor/blob/main/docs/benchmarks/02-rdma-vs-quic-latency.md" target="_blank" rel="noopener noreferrer">
+                  Raw Benchmark Report &rarr;
+                </a>
+              </div>
+
+              <div class="article-stat-strip">
+                <div class="stat-pill">
+                  <div class="val cyan">25 &micro;s</div>
+                  <div class="lbl">Q1T1 4K Read P50 (-74.2%)</div>
+                </div>
+                <div class="stat-pill">
+                  <div class="val accent">-84.7%</div>
+                  <div class="lbl">Quorum Wait (1,122 &rarr; 172 &micro;s)</div>
+                </div>
+                <div class="stat-pill">
+                  <div class="val accent">5.36&times;</div>
+                  <div class="lbl">1W Write IOPS (871 &rarr; 4,667)</div>
+                </div>
+                <div class="stat-pill">
+                  <div class="val emerald">0 Drops</div>
+                  <div class="lbl">&gt;550M RoCEv2 TX Packets</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div class="article-body">
+          <div class="container">
+            <div class="prose">
+              <h2>1. The Paradox: 100GbE Kernel-Bypass RDMA Running Slower Than TCP</h2>
+              <p>
+                When you wire up <strong>Broadcom NetXtreme-E BCM57508 100GbE RoCEv2</strong> NICs with lossless PFC (CoS 3,
+                DSCP 26, MTU 4200, ECN) across three bare-metal servers holding six <strong>Dell ISE PS1010 RI PCIe Gen5 NVMe</strong>
+                drives, you expect sub-150 &micro;s replicated writes.
+              </p>
+              <p>
+                Our baseline encrypted <strong>QUIC (mTLS)</strong> transport was already doing <code>5,741 IOPS</code> at
+                <strong>156 &micro;s P50</strong> for single-worker (<code>Q1T1</code>) 4 KiB <code>RF=3</code> writes. So when we flipped
+                <code>SDS_TRANSPORT_MODE=rdma</code> for the first bare-metal run on our 3-node / 6-OSD cluster, we expected a clean win.
+              </p>
+              <p>Instead, the benchmark fell off a cliff:</p>
+              <ul>
+                <li><strong>4K Rand-Write (1W, RF=3):</strong> collapsed from <code>5,741 IOPS</code> down to <strong><code>871 IOPS</code></strong>.</li>
+                <li><strong>P50 Write Latency:</strong> spiked to <strong><code>1,142 &micro;s</code></strong> (over 7&times; worse than QUIC!).</li>
+                <li><strong>4-Worker Write:</strong> stuck at <code>3,465 IOPS</code> and <code>1,146 &micro;s</code> P50.</li>
+              </ul>
+              <p>
+                Worse: the <em>minimum</em> write latency was <strong>51 &micro;s</strong>&mdash;faster than QUIC&rsquo;s 62 &micro;s floor!
+                That single clue ruled out NIC misconfiguration or PFC pause storms. Something in our Rust code was randomly injecting
+                almost exactly <strong>one millisecond</strong> into every replicated write.
+              </p>
+
+              <h2>2. Catching the Smoking Gun with Live OSD Stage Traces</h2>
+              <p>
+                Every RustStor OSD exposes live per-stage latency histograms over its local UNIX admin socket
+                (<code>/var/run/ruststor/osd.*.asok</code>). Pooling traces across all 6 OSDs immediately isolated the stall:
+              </p>
+              <ul>
+                <li>Local RAM append (<code>local_append</code> P50): <strong><code>10 &micro;s</code></strong></li>
+                <li>Local NVMe persistence (<code>wal_flush</code> P50 / <code>flush_device</code> P50): <strong><code>28 &micro;s</code> / <code>22 &micro;s</code></strong></li>
+                <li>Replication quorum wait (<code>quorum</code> P50): <strong><code>1,122 &micro;s</code></strong></li>
+                <li>Follower ACK wait (<code>peer_ack</code> P50): <strong><code>1,228 &micro;s</code></strong></li>
+                <li>Task wakeup lag (<code>worker_lag</code> P50): <strong><code>1,054 &micro;s</code></strong></li>
+              </ul>
+
+              <div class="callout">
+                <p class="callout-title">Root Cause: Tokio&rsquo;s 1 ms Timer-Wheel Quantization</p>
+                <p>
+                  Look at that <code>worker_lag</code> floor: <strong>1,054 &micro;s</strong>. In our initial RDMA Queue Pair
+                  implementation, when a busy spin-poll on <code>ibv_poll_cq()</code> didn&rsquo;t immediately observe a Work Completion,
+                  our backoff path called:
+                </p>
+              </div>
+
+              <pre><code>// The innocent line that cost 1,000 µs on every replicated write:
+tokio::time::sleep(tokio::time::Duration::from_micros(backoff_us)).await;</code></pre>
+
+              <p>
+                On Linux, Tokio&rsquo;s hierarchical timer wheel ticks at a minimum granularity of roughly <strong>1 ms (1,000 &micro;s)</strong>.
+                Asking Tokio to sleep for <code>50 &micro;s</code> or <code>100 &micro;s</code> doesn&rsquo;t wake up in 50 &micro;s&mdash;it parks the
+                async task until the next 1 ms wheel tick (<code>~1,054 &micro;s</code>). On a replicated <code>RF=3</code> write, the Primary OSD
+                was waiting for follower ACKs inside a CQ poller that kept falling into that 1 ms sleep trap.
+              </p>
+
+              <h2>3. The Fix: A 3-Tier Event-Driven RDMA Completion Queue</h2>
+              <p>
+                We had two constraints: we couldn&rsquo;t burn 100% of every CPU core with infinite spin-polling (bad for mixed
+                multi-tenant servers), and we could never touch Tokio&rsquo;s timer wheel on the I/O hot path.
+              </p>
+              <p>
+                The solution was a dedicated 165-line <code>RdmaCompletionQueue</code> module combining Linux
+                <code>ibv_comp_channel</code>, non-blocking <code>fcntl(O_NONBLOCK)</code>, and
+                <code>tokio::io::unix::AsyncFd</code> (epoll) in three escalating tiers:
+              </p>
+
+              <div class="tier-stack" role="list" aria-label="3-Tier RDMA Completion Queue architecture">
+                <div class="tier-box" role="listitem">
+                  <div class="tier-head">
+                    <span class="tier-label">Tier 1 &mdash; Hot Spin-Poll</span>
+                    <span class="tier-window">0 &ndash; 40 &micro;s &middot; 0 syscalls</span>
+                  </div>
+                  <p>
+                    Tight user-space loop calling <code>ibv_poll_cq()</code>. Under active load, 100GbE RoCEv2 RTT completes in
+                    2&ndash;5 &micro;s and returns immediately without touching the kernel.
+                  </p>
+                </div>
+
+                <div class="tier-box" role="listitem">
+                  <div class="tier-head">
+                    <span class="tier-label">Tier 2 &mdash; Cooperative Yield</span>
+                    <span class="tier-window">40 &ndash; 100 &micro;s &middot; no timer wheel</span>
+                  </div>
+                  <p>
+                    Calls <code>tokio::task::yield_now().await</code> so sibling I/O coroutines on the same Tokio worker can make
+                    progress without parking the task on a 1 ms timer tick.
+                  </p>
+                </div>
+
+                <div class="tier-box highlight" role="listitem">
+                  <div class="tier-head">
+                    <span class="tier-label">Tier 3 &mdash; Event-Driven epoll Wakeup</span>
+                    <span class="tier-window">&gt; 100 &micro;s &middot; wakes in 3&ndash;5 &micro;s, 0% idle CPU</span>
+                  </div>
+                  <p>
+                    Arms NIC completion notification (<code>ibv_req_notify_cq</code>), performs a <strong>Dekker-safe final
+                    <code>ibv_poll_cq()</code></strong> (hardened in Wave 14 with an <code>Ordering::SeqCst</code> fence between
+                    <code>cq_armed</code> and the poll to close missed-wakeup races), then awaits
+                    <code>async_fd.readable().await</code>. When the NIC raises an interrupt, we drain
+                    <code>ibv_get_cq_event()</code> and accumulate counter-safe acknowledgments via <code>ibv_ack_cq_events()</code>
+                    so the Broadcom <code>bnxt_re</code> driver never leaks or stalls its event channel.
+                  </p>
+                </div>
+              </div>
+
+              <h3>Two Subtle <code>ibverbs</code> Details That Matter in Production</h3>
+              <ul>
+                <li>
+                  <strong>Always set <code>O_NONBLOCK</code> on <code>channel-&gt;fd</code>:</strong> Before wrapping
+                  <code>ibv_comp_channel-&gt;fd</code> in Tokio&rsquo;s <code>AsyncFd</code>, set <code>O_NONBLOCK</code> via
+                  <code>fcntl(F_SETFL)</code>. Otherwise a spurious epoll readiness event blocks the entire Tokio worker thread inside
+                  <code>ibv_get_cq_event()</code>.
+                </li>
+                <li>
+                  <strong>Close the arm-vs-completion race (Dekker barrier):</strong> A CQE can arrive right between your last poll
+                  and <code>ibv_req_notify_cq()</code>. You <em>must</em> do one final <code>ibv_poll_cq()</code> <em>after</em> arming
+                  with a <code>SeqCst</code> barrier before sleeping on <code>AsyncFd::readable()</code>, or a silent lost wakeup will
+                  hang an I/O forever.
+                </li>
+              </ul>
+
+              <h2>4. Before vs. After: Real OSD Write Trace &amp; Bare-Metal Numbers</h2>
+              <p>
+                Re-running the exact same workload on the exact same 3-node / 6-OSD cluster (344,340 live write operations pooled
+                across <code>osd.1..6</code>) immediately erased the 1 ms stall:
+              </p>
+
+              <pre><code>pooled across osd.1, osd.2, osd.3, osd.4, osd.5, osd.6 (344,340 live writes)
+stage                   n      p50      p90      p99     p999
+flush_device       868856       22       68      384     1048
+local_append       344340       10       14       36      814
+wal_flush          344340       28       54      258      710
+repl_total         689543      136      186      544   >=2048
+join_slack         344340      146      378      872     1482
+quorum             344340      172      410      902     1504
+peer_ack           681380      284      506     1096   >=2048</code></pre>
+
+              <div tabindex="0" role="region" aria-labelledby="stage-table-caption" class="table-wrapper">
+                <table
+                  class="data-table"
+                  style="--label-2: 'Pre-Fix RDMA'; --label-3: 'Event-Driven RDMA'; --label-4: 'Improvement'"
+                >
+                  <caption id="stage-table-caption">
+                    OSD Write-Path Stage Comparison (P50 Latency, 3-Node / 6-OSD RoCEv2)
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">OSD Stage</th>
+                      <th scope="col">Pre-Fix RDMA (1ms Bug)</th>
+                      <th scope="col">Event-Driven CQ</th>
+                      <th scope="col">Improvement</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row"><code>quorum</code> (P50)</th>
+                      <td>1,122 &micro;s</td>
+                      <td><strong>172 &micro;s</strong></td>
+                      <td><code>-84.7% (-950 &micro;s)</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row"><code>join_slack</code> (P50)</th>
+                      <td>1,196 &micro;s</td>
+                      <td><strong>146 &micro;s</strong></td>
+                      <td><code>-87.8% (-1,050 &micro;s)</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row"><code>peer_ack</code> (P50)</th>
+                      <td>1,228 &micro;s</td>
+                      <td><strong>284 &micro;s</strong></td>
+                      <td><code>-76.9% (-944 &micro;s)</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row"><code>repl_total</code> (P50)</th>
+                      <td>1,180 &micro;s</td>
+                      <td><strong>136 &micro;s</strong></td>
+                      <td><code>-88.5% (-1,044 &micro;s)</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row"><code>wal_flush</code> (NVMe)</th>
+                      <td>28 &micro;s</td>
+                      <td><strong>28 &micro;s</strong></td>
+                      <td>Unchanged (NVMe floor)</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <p>
+                And on the client side (<code>ruststor-bench cluster</code> on <code>latvol_dd</code>, 4 KiB volume mode):
+              </p>
+
+              <div tabindex="0" role="region" aria-labelledby="client-table-caption" class="table-wrapper">
+                <table
+                  class="data-table"
+                  style="--label-2: 'QUIC Baseline'; --label-3: 'Buggy RDMA'; --label-4: 'Event-Driven RDMA'; --label-5: 'Delta vs QUIC'"
+                >
+                  <caption id="client-table-caption">
+                    Client End-to-End Comparison: QUIC mTLS vs. Initial RDMA vs. 3-Tier Event-Driven RDMA
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Workload &amp; Metric</th>
+                      <th scope="col">QUIC Baseline</th>
+                      <th scope="col">RDMA (1ms Bug)</th>
+                      <th scope="col">RDMA (Fixed CQ)</th>
+                      <th scope="col">Delta vs. QUIC</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">4K Rand-Read (Q1T1) IOPS</th>
+                      <td>9,002</td>
+                      <td>&mdash;</td>
+                      <td><strong>21,861 IOPS</strong></td>
+                      <td><code>+142.8% (2.43&times;)</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">4K Rand-Read (Q1T1) P50 / P99</th>
+                      <td>97 / 480 &micro;s</td>
+                      <td>&mdash;</td>
+                      <td><strong>25 / 155 &micro;s</strong></td>
+                      <td><code>-74.2% / -67.7%</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">4K Rand-Write RF=3 (Q1T1) IOPS</th>
+                      <td>5,741</td>
+                      <td>871</td>
+                      <td><strong>4,667 IOPS</strong></td>
+                      <td>5.36&times; vs buggy RDMA</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">4K Rand-Write RF=3 (Q1T1) Min / P50</th>
+                      <td>62 / 156 &micro;s</td>
+                      <td>51 / 1,142 &micro;s</td>
+                      <td><strong>45 / 199 &micro;s</strong></td>
+                      <td><code>-27.4% Min floor</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">4K Rand-Write RF=3 (Q1T1) P99 / P99.9</th>
+                      <td>654 / 1,815 &micro;s</td>
+                      <td>1,482 / 2,752 &micro;s</td>
+                      <td><strong>389 / 1,057 &micro;s</strong></td>
+                      <td><code>-40.5% / -41.8% tail</code></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <h2>5. Verifying Lossless RoCEv2 Hardware Counters</h2>
+              <p>
+                Latency numbers only count if the RDMA fabric isn&rsquo;t silently dropping frames or triggering RNR NAK storms.
+                Across all three Broadcom <code>bnxt_re0</code> interfaces over the full test run (&gt;555 million TX packets and
+                &gt;436 million RX packets combined), every error counter stayed strictly at zero:
+              </p>
+              <ul>
+                <li><code>tx_pkts</code>: <code>&gt;184M</code> (node-1), <code>&gt;192M</code> (node-2), <code>&gt;179M</code> (node-3)</li>
+                <li><code>to_retransmits</code>: <strong><code>0 / 0 / 0</code></strong></li>
+                <li><code>rnr_naks_rcvd</code>: <strong><code>0 / 0 / 0</code></strong> (no receive-ring exhaustion)</li>
+                <li><code>oos_drop_count</code>, <code>bad_resp_err</code>, <code>local_protection_err</code>: <strong><code>0 / 0 / 0</code></strong></li>
+              </ul>
+
+              <h2>6. Honest Caveat &mdash; and Where We Went Next (Waves 10&ndash;14)</h2>
+              <div class="callout cyan">
+                <p class="callout-title">Why QUIC Still Beat Initial RDMA on 1W Write P50 (156 &micro;s vs. 199 &micro;s)</p>
+                <p>
+                  Notice we didn&rsquo;t hide the one metric where QUIC stayed ahead in that September run: single-worker 4K write
+                  P50 was <code>199 &micro;s</code> on RDMA vs. <code>156 &micro;s</code> on QUIC (even though RDMA crushed QUIC on
+                  P99/P99.9 tail latency and 2.43&times; on reads). The reason was architectural: our first RDMA replication path
+                  awaited CQ completions sequentially per hop without client-side pipelining, whereas QUIC already multiplexed
+                  streams cleanly.
+                </p>
+              </div>
+              <p>
+                That honest diagnosis directly drove our subsequent <strong>Waves 10&ndash;14</strong> optimizations
+                (<code>v1.2.134</code> &rarr; <code>v1.2.138</code>, documented in
+                <a href="https://github.com/ruststor/ruststor/blob/main/docs/benchmarks/01-cluster-saturation-and-data-services.md" target="_blank" rel="noopener noreferrer"><code>benchmarks/01</code></a>):
+                eliminating hot-path heap allocations, coalescing multi-frame metadata writes, removing per-CQE
+                <code>yield_now()</code> overhead inside the RDMA poller, adding One-Sided <code>IBV_WR_RDMA_WRITE_WITH_IMM</code>,
+                and adding the <code>Ordering::SeqCst</code> Dekker wakeup barrier.
+              </p>
+              <p>
+                The result on our Dual-Plane Broadcom RoCEv2 cluster (<code>2&times;25GbE</code> Public LAG +
+                <code>2&times;100GbE</code> Cluster LAG, <code>v1.2.138</code>&ndash;<code>v1.2.149</code>):
+              </p>
+              <ul>
+                <li><strong>4K Rand-Read (3-Node / 6-OSD, 16W):</strong> <strong><code>326,461 IOPS</code></strong> at <strong><code>45 &micro;s P50</code> / <code>66 &micro;s P99</code></strong></li>
+                <li><strong>4K Rand-Read (4-Node / 8-OSD, 48W):</strong> <strong><code>394,390 IOPS</code></strong> at <strong><code>63 &micro;s P50</code> / <code>205 &micro;s P99</code></strong></li>
+                <li><strong>4K Seq-Write RF=3 (4-Node / 8-OSD, 48W):</strong> <strong><code>182,277 IOPS</code></strong> (<code>157 &micro;s P50</code> at 16W) and <strong><code>16.24 GB/s</code></strong> raw 1M write fabric throughput</li>
+              </ul>
+
+              <div class="callout emerald">
+                <p class="callout-title">Takeaway for Rust Systems Engineers</p>
+                <p>
+                  Never use <code>tokio::time::sleep()</code> as a sub-millisecond backoff anywhere near a storage or RDMA hot path.
+                  If your hardware completes in 5&ndash;30 &micro;s, combine a short user-space spin window with OS-level event
+                  notification (<code>AsyncFd</code> + <code>O_NONBLOCK</code> + a Dekker <code>SeqCst</code> barrier), and always
+                  verify both your stage traces <em>and</em> your NIC&rsquo;s hardware error counters.
+                </p>
+              </div>
+
+              <div class="cta-box article-cta">
+                <div class="cta-copy">
+                  <h2>Read the raw reports or inspect our open integrations.</h2>
+                  <p>
+                    Full bare-metal tables, hardware specs, and our open-source OpenStack Cinder, KVM/QEMU, FIO, and
+                    Prometheus/Grafana repos are live on GitHub.
+                  </p>
+                </div>
+                <div class="hero-actions" style="margin: 0">
+                  <a
+                    class="btn btn-primary"
+                    href="https://github.com/ruststor/ruststor/blob/main/docs/benchmarks/02-rdma-vs-quic-latency.md"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Read Full Benchmark Report
+                  </a>
+                  <a class="btn btn-secondary" href="mailto:contact@ruststor.com?subject=RustStor%20Technical%20Briefing%20%2F%20POC">
+                    contact@ruststor.com
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-inner">
+          <div>
+            <strong style="color: var(--text-primary)">RustStor</strong> &mdash; Block Storage. Never Blocked.<br />
+            Copyright &copy; 2026 HoanNV (RustStor). All Rights Reserved.
+          </div>
+          <div class="footer-links">
+            <a href="../../">Home</a>
+            <a href="../">Blog</a>
+            <a href="https://github.com/ruststor" target="_blank" rel="noopener noreferrer">GitHub Org</a>
+            <a href="mailto:contact@ruststor.com">Contact</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
