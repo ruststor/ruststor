@@ -203,6 +203,7 @@ All figures below come from internal physical-cluster benchmarks and automated q
 | :--- | :--- | :--- |
 | [**`ruststor/cinder-driver`**](https://github.com/ruststor/cinder-driver) | `Apache-2.0` | Official OpenStack Cinder Volume Driver (Native QEMU `ruststor://`, NVMe-oF/TCP ANA multipath, Glance O(1) fast-clone, S3 backup, Cinder Replication v2.1 DR) |
 | [**`ruststor/kvm-integration`**](https://github.com/ruststor/kvm-integration) | `GPL-2.0+` / `LGPL-2.1+` / `Apache-2.0` | Native QEMU `ruststor://` block driver, Libvirt protocol patch, OpenStack Nova & Glance drivers, public C-ABI header, and Ubuntu/UCA `.deb` packaging Dockerfiles |
+| [**`ruststor/fio-engine`**](https://github.com/ruststor/fio-engine) | `GPL-2.0` / `Apache-2.0` | Native async volume-aware FIO IO engine (`fio_ruststor.so`) and reproducible benchmark job profiles (`q1t1`, `4k`, `16k` OLTP) |
 | [**`ruststor/deploy`**](https://github.com/ruststor/deploy) | `Apache-2.0` | Production observability stack (Prometheus scrape configs, alert rules, 6 Grafana dashboards, Docker Compose) and declarative `rsorch` cluster specifications |
 
 ---
