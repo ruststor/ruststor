@@ -213,4 +213,4 @@ All figures below come from internal physical-cluster benchmarks and automated q
 
 - All documentation, diagrams, and benchmark reports in this repository are protected under [`LICENSE`](LICENSE) (**All Rights Reserved**). Viewing on GitHub is permitted for informational and evaluation purposes only; unauthorized copying, redistribution, modification, or commercial use is prohibited.
 - **RustStor source code is proprietary** and is not distributed under an open-source license.
-- For **enterprise evaluation, Proof-of-Concept (POC) deployments, technical architecture briefings, or commercial licensing**, please contact: **hoannv46@gmail.com**.
+- For **enterprise evaluation, Proof-of-Concept (POC) deployments, technical architecture briefings, or commercial licensing**, please contact: **contact@ruststor.com**.
