@@ -784,83 +784,80 @@ Host: node-4       | 288 PGs (96  Primaries)</pre>
             <details class="faq-item">
               <summary>Why is RustStor Open-Core (proprietary core engine with open-source integrations)?</summary>
               <div class="faq-answer">
-                <p>
-                  RustStor follows the proven Open-Core infrastructure model: every integration boundary touching your
-                  hypervisors and monitoring is open-source&mdash;including
-                  <a href="https://github.com/ruststor/cinder-driver" target="_blank" rel="noopener noreferrer"><code>ruststor/cinder-driver</code></a>,
-                  <a href="https://github.com/ruststor/kvm-integration" target="_blank" rel="noopener noreferrer"><code>ruststor/kvm-integration</code></a>
-                  (QEMU/Libvirt/Nova/Glance + public C-ABI), and
-                  <a href="https://github.com/ruststor/deploy" target="_blank" rel="noopener noreferrer"><code>ruststor/deploy</code></a>
-                  (Prometheus, alerts &amp; 6 Grafana dashboards)&mdash;so engineering teams can audit every integration layer,
-                  while the core storage engine remains commercially licensed to fund dedicated RDMA/NVMe engineering and enterprise SLA support.
+                <p class="faq-lead">
+                  Every integration layer touching your hypervisors and monitoring is open-source, while the core storage engine is commercially licensed.
                 </p>
+                <ul class="faq-bullets">
+                  <li><strong>Open-Source Integrations:</strong> <a href="https://github.com/ruststor/cinder-driver" target="_blank" rel="noopener noreferrer"><code>cinder-driver</code></a>, <a href="https://github.com/ruststor/kvm-integration" target="_blank" rel="noopener noreferrer"><code>kvm-integration</code></a> (QEMU/Libvirt/Nova/Glance + C-ABI), and <a href="https://github.com/ruststor/deploy" target="_blank" rel="noopener noreferrer"><code>deploy</code></a> (Prometheus &amp; 6 Grafana dashboards) are fully auditable on GitHub.</li>
+                  <li><strong>Proprietary Core Engine:</strong> Commercial licensing funds dedicated RDMA/NVMe systems engineering, continuous chaos qualification, and enterprise SLA support.</li>
+                </ul>
               </div>
             </details>
 
             <details class="faq-item">
               <summary>How does RustStor compare to Ceph RBD, Vitastor, and enterprise NVMe SANs?</summary>
               <div class="faq-answer">
-                <p>
-                  Ceph is battle-tested and unified (Block + File + Object), but its abstraction layers (RADOS, BlueStore/RocksDB,
-                  and TCP messenger) carry higher Q1T1 latency (~300&ndash;800 &micro;s). Vitastor is a fast C++ block-only SDS backed
-                  by external <code>etcd</code>. RustStor takes a distinct set of engineering bets: <strong>100% memory-safe Rust</strong>,
-                  built-in <strong>OpenRaft</strong> (zero external <code>etcd</code>), <strong>Dual-Stack RoCEv2 RDMA + encrypted QUIC</strong>,
-                  a zero-filesystem raw NVMe layout (<code>RSDISK01</code>), and an O(1) <code>AncestorLineageCache</code> for deep snapshots.
-                  See the full comparison matrix in
-                  <a href="https://github.com/ruststor/ruststor/blob/main/docs/benchmarks/07-sds-and-enterprise-san-comparison.md" target="_blank" rel="noopener noreferrer"><code>07-sds-and-enterprise-san-comparison.md</code></a>.
+                <p class="faq-lead">
+                  RustStor is built 100% for low-latency NVMe block storage&mdash;eliminating local filesystems, RocksDB write amplification, and external <code>etcd</code> clusters.
                 </p>
+                <ul class="faq-bullets">
+                  <li><strong>vs. Ceph RBD:</strong> Ceph excels as a unified platform (Block + File + Object), but RADOS + BlueStore add higher Q1T1 latency (~300&ndash;800 &micro;s). RustStor delivers <code>25 &micro;s</code> Q1T1 RDMA reads directly on raw NVMe.</li>
+                  <li><strong>vs. Vitastor:</strong> Vitastor is a fast C++ block SDS backed by <code>etcd</code>. RustStor uses 100% memory-safe Rust, built-in <strong>OpenRaft</strong> (zero <code>etcd</code>), Dual-Stack RoCEv2 + QUIC mTLS, and an O(1) <code>AncestorLineageCache</code>.</li>
+                  <li><strong>Full Comparison Matrix:</strong> <a href="https://github.com/ruststor/ruststor/blob/main/docs/benchmarks/07-sds-and-enterprise-san-comparison.md" target="_blank" rel="noopener noreferrer"><code>07-sds-and-enterprise-san-comparison.md</code> &rarr;</a></li>
+                </ul>
               </div>
             </details>
 
             <details class="faq-item">
               <summary>What hardware and benchmark methodology produced the 394K IOPS and 25 &micro;s numbers?</summary>
               <div class="faq-answer">
-                <p>
-                  All published figures come from physical bare-metal servers equipped with <strong>Dell ISE PS1010 RI NVMe Gen5</strong>
-                  drives over <strong>Dual-Plane Broadcom RoCEv2</strong> (<code>2&times;25GbE</code> Public LAG + <code>2&times;100GbE</code>
-                  Cluster LAG / BCM57508 100GbE, DCQCN enabled). Cluster saturation (<code>394,390 IOPS</code>) and Q1T1 RDMA latency
-                  (<code>25 &micro;s</code> P50) were measured using our native Rust async benchmark harness (<code>ruststor-bench cluster</code>),
-                  while QEMU/KVM VM workloads were measured with <code>fio</code> / <code>fio_ruststor.so</code>. Full tables and P50/P99/P99.9
-                  histograms are published in
-                  <a href="https://github.com/ruststor/ruststor/blob/main/docs/benchmarks/01-cluster-saturation-and-data-services.md" target="_blank" rel="noopener noreferrer"><code>benchmarks/01</code></a>,
-                  <a href="https://github.com/ruststor/ruststor/blob/main/docs/benchmarks/02-rdma-vs-quic-latency.md" target="_blank" rel="noopener noreferrer"><code>02</code></a>, and
-                  <a href="https://github.com/ruststor/ruststor/blob/main/docs/benchmarks/06-qemu-vm-and-database-workloads.md" target="_blank" rel="noopener noreferrer"><code>06</code></a>.
+                <p class="faq-lead">
+                  Every published number was measured on physical bare-metal NVMe Gen5 hardware&mdash;zero synthetic estimates.
                 </p>
+                <ul class="faq-bullets">
+                  <li><strong>Hardware:</strong> Dell ISE PS1010 RI NVMe Gen5 drives over Dual-Plane Broadcom RoCEv2 (<code>2&times;25GbE</code> Public LAG + <code>2&times;100GbE</code> Cluster LAG / BCM57508 100GbE, DCQCN enabled).</li>
+                  <li><strong>Benchmark Harness:</strong> Cluster saturation (<code>394,390 IOPS</code>) and Q1T1 RDMA latency (<code>25 &micro;s</code> P50) used <code>ruststor-bench cluster</code>; QEMU/KVM VM tests used <code>fio</code> / <code>fio_ruststor.so</code>.</li>
+                  <li><strong>Raw Reports:</strong> <a href="https://github.com/ruststor/ruststor/blob/main/docs/benchmarks/01-cluster-saturation-and-data-services.md" target="_blank" rel="noopener noreferrer"><code>benchmarks/01</code></a>, <a href="https://github.com/ruststor/ruststor/blob/main/docs/benchmarks/02-rdma-vs-quic-latency.md" target="_blank" rel="noopener noreferrer"><code>02</code></a>, and <a href="https://github.com/ruststor/ruststor/blob/main/docs/benchmarks/06-qemu-vm-and-database-workloads.md" target="_blank" rel="noopener noreferrer"><code>06</code></a>.</li>
+                </ul>
               </div>
             </details>
 
             <details class="faq-item">
               <summary>Does built-in OpenRaft add consensus latency to 4K data-path writes?</summary>
               <div class="faq-answer">
-                <p>
-                  <strong>No.</strong> OpenRaft operates strictly on the <strong>Control Plane (<code>MON</code>)</strong> for ClusterMap
-                  epochs, pool metadata, and monotonic volume leases&mdash;never on the 4 KiB data I/O path. Client writes go straight from
-                  the Smart Client to the Primary OSD, replicate in parallel over RDMA or QUIC to follower OSDs, and commit durably via the
-                  Two-Phase Stage-Commit WAL.
+                <p class="faq-lead">
+                  <strong>No.</strong> OpenRaft never sits on the 4 KiB read/write data path.
                 </p>
+                <ul class="faq-bullets">
+                  <li><strong>Control Plane Only (<code>MON</code>):</strong> OpenRaft manages ClusterMap epochs, pool configuration, and monotonic volume leases.</li>
+                  <li><strong>Direct Data Path (<code>OSD</code>):</strong> Client writes go straight to the Primary OSD, replicate in parallel over RDMA or QUIC to followers, and commit via the Two-Phase Stage-Commit WAL.</li>
+                </ul>
               </div>
             </details>
 
             <details class="faq-item">
               <summary>How does RustStor prevent tail-latency spikes during scrubbing, GC, or rebalancing?</summary>
               <div class="faq-answer">
-                <p>
-                  Three isolation mechanisms protect client P99 latency: (1) <code>rs-mgr</code> runs completely out-of-quorum and uses
-                  zero-backfill <strong>Primary PG Upmap</strong> balancing; (2) background CRC32C scrubber reads bypass the per-pool
-                  <code>moka</code> W-TinyLFU <code>ReadCache</code> so cold bit-rot verification never evicts hot database working sets;
-                  and (3) per-volume QoS plus SSD wear-aware throttling bound background TRIM/GC reclamation rates.
+                <p class="faq-lead">
+                  Three independent isolation layers keep client P99 latency flat during background maintenance:
                 </p>
+                <ul class="faq-bullets">
+                  <li><strong>Zero-Backfill Balancing:</strong> Out-of-quorum <code>rs-mgr</code> redistributes load via Primary PG Upmap without moving data chunks unnecessarily.</li>
+                  <li><strong>Scrubber Cache Bypass:</strong> Background CRC32C bit-rot verification bypasses the <code>moka</code> W-TinyLFU <code>ReadCache</code> so hot DB working sets are never evicted.</li>
+                  <li><strong>Adaptive Throttling:</strong> Per-volume QoS limits and SSD wear-aware rate control bound TRIM and GC reclamation.</li>
+                </ul>
               </div>
             </details>
 
             <details class="faq-item">
               <summary>How can our team run a bare-metal Proof-of-Concept (POC) evaluation?</summary>
               <div class="faq-answer">
-                <p>
-                  Send your target Linux distribution (Kernel 6.1+), NVMe drive count, and network fabric (RDMA RoCEv2 or standard TCP/QUIC)
-                  to <a href="mailto:contact@ruststor.com?subject=RustStor%20Bare-Metal%20POC%20Evaluation"><code>contact@ruststor.com</code></a>.
-                  We provide a scoped evaluation binary package, declarative cluster spec, and a direct technical architecture walkthrough.
+                <p class="faq-lead">
+                  Email <a href="mailto:contact@ruststor.com?subject=RustStor%20Bare-Metal%20POC%20Evaluation"><code>contact@ruststor.com</code></a> with your target Linux distro (Kernel 6.1+), NVMe drive count, and network fabric (RDMA RoCEv2 or TCP/QUIC).
                 </p>
+                <ul class="faq-bullets">
+                  <li><strong>Included in POC:</strong> Scoped evaluation binary package, declarative cluster spec, Grafana/Prometheus observability kit, and a direct architecture walkthrough.</li>
+                </ul>
               </div>
             </details>
           </div>
