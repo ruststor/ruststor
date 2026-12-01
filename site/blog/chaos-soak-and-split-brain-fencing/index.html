@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Surviving 2,355 Continuous OSD Kills &amp; 20/20 netns Split-Brains: 4 Real P0 Bugs Our Chaos Suite Caught — RustStor Engineering</title>
+    <meta
+      name="description"
+      content="Why SIGSTOP lies about network partitions, 4 real P0 consistency bugs our Linux netns and 72h chaos soak suite caught (Incident 040, G-08, RCA 050, RCA 051), and how Two-Phase Stage-Commit achieved 2,355+ zero-corruption cycles."
+    />
+    <link rel="canonical" href="https://ruststor.com/blog/chaos-soak-and-split-brain-fencing/" />
+    <meta property="og:site_name" content="RustStor" />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://ruststor.com/blog/chaos-soak-and-split-brain-fencing/" />
+    <meta property="og:title" content="Surviving 2,355 Continuous OSD Kills &amp; 20/20 netns Split-Brains: 4 Real P0 Bugs We Caught" />
+    <meta
+      property="og:description"
+      content="From rollback-on-failure leaks to Two-Phase Stage-Commit, empty Raft snapshot tie-breaks, and local MVCC collisions—every P0 bug our chaos harness exposed before production."
+    />
+    <meta property="og:image" content="https://ruststor.com/blog/chaos-soak-and-split-brain-fencing/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Surviving 2,355 OSD Kills &amp; 20/20 netns Split-Brains in RustStor" />
+    <meta name="twitter:description" content="4 real P0 distributed storage bugs caught by Linux netns split-brain testing and a 2,355-cycle bare-metal chaos soak." />
+    <meta name="twitter:image" content="https://ruststor.com/blog/chaos-soak-and-split-brain-fencing/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "Surviving 2,355 Continuous OSD Kills and 20/20 netns Split-Brains: 4 Real P0 Bugs Our Chaos Suite Caught",
+        "datePublished": "2026-12-01",
+        "dateModified": "2026-12-01",
+        "author": { "@type": "Person", "name": "HoanNV" },
+        "publisher": { "@type": "Organization", "name": "RustStor", "url": "https://ruststor.com/" },
+        "mainEntityOfPage": "https://ruststor.com/blog/chaos-soak-and-split-brain-fencing/",
+        "image": "https://ruststor.com/blog/chaos-soak-and-split-brain-fencing/og-image.png"
+      }
+    </script>
+    <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-64.png?v=2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=2" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../../styles.css" />
+    <link rel="stylesheet" href="../blog.css" />
+    <script type="module" src="../../app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="site-logo" href="../../" aria-label="RustStor home">
+          <img class="logo-mark" src="../../favicon-64.png?v=2" alt="" width="32" height="32" />
+          <span>ruststor</span>
+          <span class="version-pill">v1.2.149</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary">
+          <button class="menu-button" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" />
+            </svg>
+            <span>Menu</span>
+          </button>
+
+          <ul id="site-menu" class="site-menu" popover="auto">
+            <li><a href="../../#architecture">Architecture</a></li>
+            <li><a href="../../#benchmarks">Benchmarks</a></li>
+            <li><a href="../../#cli">CLI</a></li>
+            <li><a href="../../#ecosystem">OpenStack &amp; K8s</a></li>
+            <li><a href="../../#faq">FAQ</a></li>
+            <li><a href="../" aria-current="page">Blog</a></li>
+            <li>
+              <a class="nav-cta" href="https://github.com/ruststor/ruststor" target="_blank" rel="noopener noreferrer">
+                GitHub Docs &rarr;
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <article>
+        <header class="blog-hero">
+          <div class="container">
+            <div class="article-shell">
+              <nav class="breadcrumb" aria-label="Breadcrumb">
+                <a href="../../">RustStor</a>
+                <span aria-hidden="true">/</span>
+                <a href="../">Engineering Blog</a>
+                <span aria-hidden="true">/</span>
+                <span>Chaos &amp; Split-Brain</span>
+              </nav>
+
+              <h1 class="article-title">
+                Surviving 2,355 Continuous OSD Kills &amp; 20/20 <code>netns</code> Split-Brains: 4 Real P0 Bugs Our Chaos Suite Caught
+              </h1>
+
+              <p class="article-subtitle">
+                Fast block storage is worthless if a single network partition leaks uncommitted writes or serves stale data
+                after a restart. Here are four real P0 distributed-systems bugs our Linux <code>netns</code> and 72-hour
+                burn-in suite uncovered&mdash;and the exact architectural fixes behind 0% corruption.
+              </p>
+
+              <div class="article-meta">
+                <span>By <strong>HoanNV</strong> (RustStor)</span>
+                <span>&middot;</span>
+                <time datetime="2026-12-01">December 1, 2026</time>
+                <span>&middot;</span>
+                <span>9 min read</span>
+                <span>&middot;</span>
+                <a href="https://github.com/ruststor/ruststor/blob/main/docs/qualification/01-production-qualification-and-soak.md" target="_blank" rel="noopener noreferrer">
+                  Qualification Reports &rarr;
+                </a>
+              </div>
+
+              <div class="article-stat-strip">
+                <div class="stat-pill">
+                  <div class="val emerald">2,355 / 2,355</div>
+                  <div class="lbl">Chaos Cycles (0 Mismatches)</div>
+                </div>
+                <div class="stat-pill">
+                  <div class="val cyan">20 / 20</div>
+                  <div class="lbl">Kernel netns Split-Brain Runs</div>
+                </div>
+                <div class="stat-pill">
+                  <div class="val accent">p50 = 5s</div>
+                  <div class="lbl">256/256 PG Clean Convergence</div>
+                </div>
+                <div class="stat-pill">
+                  <div class="val emerald">0 Panics</div>
+                  <div class="lbl">27,116 Telemetry Samples</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div class="article-body">
+          <div class="container">
+            <div class="prose">
+              <h2>1. Why <code>SIGSTOP</code> Lies About Network Partitions</h2>
+              <p>
+                Many distributed storage test suites simulate a network partition by sending <code>SIGSTOP</code> to a daemon.
+                We banned silent <code>SIGSTOP</code> fallbacks under a strict <strong>Zero-Tolerance Test Integrity Protocol</strong>
+                for two simple reasons:
+              </p>
+              <ul>
+                <li><strong>TCP sockets stay open:</strong> A frozen process doesn&rsquo;t trigger real kernel drops, retransmits, or half-open connection pools.</li>
+                <li><strong>A frozen node stops serving clients:</strong> In a real split-brain, the partitioned old Primary is <em>wide awake</em> and actively receiving <code>WriteChunk</code> RPCs from clients on its side of the partition!</li>
+              </ul>
+              <p>
+                Every RustStor partition test runs each daemon (<code>MON</code> + 3 <code>OSD</code>s) inside its own Linux
+                network namespace (<code>ip netns</code>) connected by <code>veth</code> pairs on an isolated bridge, using real
+                kernel <code>iptables -j DROP</code> rules (enforced via <code>REQUIRE_NETNS=1</code> in CI so missing privileges
+                panic immediately rather than faking a pass).
+              </p>
+
+              <pre><code>       [ Client 2 (Majority) ]           [ Client 1 (Isolated) ]
+                 │                                  │
+                 ▼                                  ▼
+      ┌─────────────────────┐            ┌─────────────────────┐
+      │  Majority Partition │            │  Minority Partition │
+      │  MON + OSD 2 + OSD 3│  iptables  │  OSD 1 (Old Primary)│
+      │  (Quorum 2/3 >= 2)  │◄───DROP────┤  (Alive, No Peers)  │
+      │  Elects New Leader  │            │  ACKS=1 &lt; MIN_SIZE=2│
+      │  Writes SUCCEED     │            │  Two-Phase Abort    │
+      └─────────────────────┘            └─────────────────────┘</code></pre>
+
+              <h2>2. Four Real P0 Bugs Our Chaos &amp; Burn-In Suite Caught</h2>
+
+              <h3>Bug #1 (Incident 040): Why &ldquo;Write-First, Rollback-Later&rdquo; Always Leaks Data</h3>
+              <p>
+                Our first write path wrote locally to <code>LocalObjectStore</code> concurrently with peer replication and tried
+                to call <code>rollback_uncommitted()</code> if <code>acks &lt; min_size</code>. Under real <code>netns</code>
+                split-brain testing, that rollback design failed <strong>5 out of 5 runs</strong>:
+              </p>
+              <ul>
+                <li>Concurrent reads saw uncommitted <em>dirty data</em> from <code>write_cache</code> before quorum succeeded.</li>
+                <li>A <code>SIGKILL</code> before rollback completed replayed uncommitted WAL records on startup as committed data.</li>
+                <li>Overwrites (<code>is_new = false</code>) clobbered previous metadata before quorum, causing immediate CRC32C corruption when quorum failed.</li>
+                <li>Followers that accepted push writes without rollback leaked uncommitted chunks back into the cluster during later peering.</li>
+              </ul>
+              <p>
+                <strong>Definitive Fix:</strong> We threw away compensating rollbacks completely and implemented a
+                <strong>Two-Phase Stage-Commit Write Path</strong>: Phase 1 appends a WAL entry marked <code>committed: 0</code>
+                with zero metadata mutation and zero visibility in read/write caches; Phase 2 commits metadata and flips
+                <code>committed: 1</code> <em>only after</em> <code>acks &gt;= min_size</code>. Crash recovery runs a backward
+                contiguous commit scan (<code>find_last_committed</code>) to purge any staged holes. Result:
+                <strong><code>20/20</code> consecutive <code>netns</code> split-brain runs passed (0% flakiness, 0% leaks, 22.95s avg)</strong>
+                at just <code>3 &micro;s</code> staging overhead.
+              </p>
+
+              <h3>Bug #2 (Gate G-08): Stale Leader Redirect During the 500 ms Raft Election Window</h3>
+              <p>
+                When Gate G-08 sent <code>SIGKILL</code> to Monitor Leader <code>mon.2</code> during live volume administration,
+                <code>rsadmin</code> connected to surviving follower <code>mon.1</code>, queried <code>get_raft_status</code>,
+                and received the stale cached <code>leader_id = 2</code> during the ~500 ms window before election timeout&mdash;then
+                blindly tried to dial dead <code>mon.2</code> and failed. Adding a <code>500 ms</code> connectivity probe inside
+                <code>AdminClient::resolve_monitor_addr</code> kept <code>rsadmin</code> on the live candidate list and turned
+                Gate G-08 to 100% PASS.
+              </p>
+
+              <h3>Bug #3 (RCA 050 &mdash; Soak Cycle #3): Empty Raft Snapshot <code>store_behind</code> Tie-Break</h3>
+              <p>
+                Just three cycles into our first 72-hour bare-metal soak, bit-for-bit verification caught 256 stale reads on
+                <code>PG 1.6c</code> right after restarting <code>osd.4</code>. Leader <code>osd.1</code> had compacted its WAL
+                past index <code>174645</code> and sent an empty Raft snapshot (<code>wal.reset(174645)</code> +
+                <code>store_behind = true</code>). Because peering still reported <code>log_head = 174645</code> when
+                <code>store_behind == true</code>, <code>select_best_osd</code> broke the <code>174645 == 174645</code> tie in
+                favor of the CRUSH Primary (<code>osd.4</code>)&mdash;which cleared <code>store_behind</code> without running
+                Object Backfill and served Cycle #2 data!
+              </p>
+              <p>
+                <strong>Permanent Fix:</strong> Force <code>effective_log_head = 0</code> whenever <code>store_behind == true</code>,
+                make <code>needs_backfill</code> a one-way latch cleared only after <code>finalize_pg_backfill</code>, and
+                strictly reject reads whenever <code>store_behind &amp;&amp; current_log_head() &gt; 0</code>.
+              </p>
+
+              <h3>Bug #4 (RCA 051 &mdash; Soak Cycle #22): Local MVCC Counter Rejecting Leader Backfill</h3>
+              <p>
+                After fixing RCA 050, the soak sailed through 21 straight cycles&mdash;then caught a single chunk mismatch on
+                <code>PG 1.d0</code> at Cycle #22. When temporary Leader <code>osd.3</code> pushed a full backfill
+                (<code>req_version = 2</code>) to restarted <code>osd.5</code>, <code>handle_push_pg_object</code> dropped the
+                payload because <code>osd.5</code>&rsquo;s <code>local_version (319) &gt; req_version (2)</code>.
+                <code>ObjectMetadata::version</code> was a per-OSD local counter, not a cluster-global Raft version!
+                Replacing that check with authoritative Raft Leader term validation (<code>req.term &gt;= info.term</code>)
+                eliminated the bug permanently.
+              </p>
+
+              <h2>3. Post-Fix Proof: 15/15 Gates &amp; 2,355+ Consecutive Chaos Cycles</h2>
+              <p>
+                After landing RCA 050 and RCA 051 on our 3-node / 6-OSD Dell ISE PS1010 RoCEv2 cluster (<code>RF=3</code>,
+                <code>256 PGs</code>), continuous chaos burn-in ran uninterrupted past <code>38.74 hours</code> with zero defects:
+              </p>
+
+              <div tabindex="0" role="region" aria-labelledby="soak-table-caption" class="table-wrapper">
+                <table
+                  class="data-table"
+                  style="--label-2: 'Observed Result'; --label-3: 'Notes'"
+                >
+                  <caption id="soak-table-caption">
+                    Post-Fix Bare-Metal Burn-In &amp; 15-Gate Production Qualification Telemetry
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Qualification Metric</th>
+                      <th scope="col">Verified Result</th>
+                      <th scope="col">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">Bit-for-Bit Chaos Cycles</th>
+                      <td><strong>2,355 / 2,355 PASS</strong></td>
+                      <td><code>0</code> mismatches, <code>0</code> panics (&gt;392 full cluster restart rounds)</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">PG Clean Convergence (256 PGs)</th>
+                      <td><strong>p50 = 5s &middot; p99 = 13s</strong></td>
+                      <td><code>mean = 5.68s</code>, <code>p95 = 10s</code>, <code>max = 15s</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Kernel <code>netns</code> Split-Brain</th>
+                      <td><strong>20 / 20 PASS</strong></td>
+                      <td><code>0%</code> flakiness, <code>0</code> uncommitted write leaks</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Open File Descriptors (27,116 samples)</th>
+                      <td><strong>120 &ndash; 130 FDs (OSD)</strong></td>
+                      <td>Flat <code>12</code> (MGR), <code>13&ndash;33</code> (MON); zero socket/FD leaks</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Bounded Memory (<code>MemoryGovernor</code>)</th>
+                      <td><strong>1.34 &ndash; 1.66 GB RSS / OSD</strong></td>
+                      <td><code>992&ndash;1,144 MB</code> steady state; <code>8.5 GB / 412.3 GB (2.1%)</code> during deep scrub</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="callout emerald">
+                <p class="callout-title">Lesson Learned</p>
+                <p>
+                  Unit tests prove your happy path; real kernel <code>netns</code> partitions and thousands of back-to-back
+                  <code>SIGKILL</code> + bit-for-bit verification cycles prove your invariants. Every single one of those four
+                  P0 bugs only surfaced under real restarts, compacted WALs, and live network drops&mdash;and every one of them
+                  is now locked behind automated regression tests and Deterministic Simulation Testing (DST).
+                </p>
+              </div>
+
+              <div class="cta-box article-cta">
+                <div class="cta-copy">
+                  <h2>Audit the full 15-gate &amp; split-brain reports.</h2>
+                  <p>
+                    Read every gate table, daemon drift trajectory, and RCA postmortem in our public qualification repository.
+                  </p>
+                </div>
+                <div class="hero-actions" style="margin: 0">
+                  <a class="btn btn-primary" href="https://github.com/ruststor/ruststor/blob/main/docs/qualification/01-production-qualification-and-soak.md" target="_blank" rel="noopener noreferrer">
+                    Read 01-production-qualification-and-soak.md
+                  </a>
+                  <a class="btn btn-secondary" href="../tokio-timer-wheel-rdma-25us/">
+                    Read Article #1: 25 &micro;s RDMA CQ &rarr;
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-inner">
+          <div>
+            <strong style="color: var(--text-primary)">RustStor</strong> &mdash; Block Storage. Never Blocked.<br />
+            Copyright &copy; 2026 HoanNV (RustStor). All Rights Reserved.
+          </div>
+          <div class="footer-links">
+            <a href="../../">Home</a>
+            <a href="../">Blog</a>
+            <a href="https://github.com/ruststor" target="_blank" rel="noopener noreferrer">GitHub Org</a>
+            <a href="mailto:contact@ruststor.com">Contact</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

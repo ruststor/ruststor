@@ -113,6 +113,69 @@
                 Read the full technical deep dive &rarr;
               </a>
             </article>
+
+            <article class="post-card">
+              <div class="article-meta">
+                <span class="card-tag">Raw NVMe &middot; io_uring &middot; LUKS2</span>
+                <span>Published Dec 1, 2026</span>
+                <span>&middot; 7 min read</span>
+              </div>
+              <h2>
+                <a href="rsdisk01-raw-nvme-io-uring/">
+                  0 Partitions, 0 Filesystems: Designing <code>RSDISK01</code>, a Single-Disk Raw NVMe Layout with Bounded <code>io_uring</code> Regions
+                </a>
+              </h2>
+              <p>
+                Why we retired 3-partition GPT on 15.36 TB Dell PS1010 NVMe drives, how <code>UringBlockDevice::into_region</code>
+                enforces zero-spill region isolation across <code>META</code>/<code>WAL</code>/<code>DATA</code>, single-key whole-disk
+                LUKS2 + Vault KMS encryption, live 8-OSD migration numbers, and the RCA 048 TRIM tail fix.
+              </p>
+              <a class="card-link" href="rsdisk01-raw-nvme-io-uring/">
+                Read the full technical deep dive &rarr;
+              </a>
+            </article>
+
+            <article class="post-card">
+              <div class="article-meta">
+                <span class="card-tag cyan">Snapshots &middot; RS64 Compression &middot; SIMD EC</span>
+                <span>Published Dec 1, 2026</span>
+                <span>&middot; 7 min read</span>
+              </div>
+              <h2>
+                <a href="o1-snapshot-lineage-and-rs64/">
+                  Flattening 16-Layer Snapshot Chains to O(1) &mdash; and Accelerating 4 KiB Compressed Reads &amp; RMW by 20.5&times;
+                </a>
+              </h2>
+              <p>
+                How a ~24 MiB lock-free <code>AncestorLineageCache</code> eliminates 17,408 sequential RPCs across 16 Redo-Model
+                snapshot layers (<code>8.1&times;&ndash;15.2&times;</code> speedup), paired with <code>RS64</code> 64 KiB sub-block
+                LZ4/Zstd framing (<code>14.0&times;&ndash;20.5&times;</code> faster 4 KiB read/RMW) and 3.50 GiB/s single-core SIMD EC.
+              </p>
+              <a class="card-link" href="o1-snapshot-lineage-and-rs64/">
+                Read the full technical deep dive &rarr;
+              </a>
+            </article>
+
+            <article class="post-card">
+              <div class="article-meta">
+                <span class="card-tag emerald">Chaos Engineering &middot; Split-Brain &middot; Postmortems</span>
+                <span>Published Dec 1, 2026</span>
+                <span>&middot; 9 min read</span>
+              </div>
+              <h2>
+                <a href="chaos-soak-and-split-brain-fencing/">
+                  Surviving 2,355 Continuous OSD Kills &amp; 20/20 <code>netns</code> Split-Brains: 4 Real P0 Bugs Our Chaos Suite Caught
+                </a>
+              </h2>
+              <p>
+                Why <code>SIGSTOP</code> lies about network partitions, why compensating rollback leaked dirty writes 5/5 times
+                (Incident 040 &rarr; Two-Phase Stage-Commit), plus full postmortems of Gate G-08, RCA 050, and RCA 051 behind
+                2,355 consecutive zero-corruption chaos cycles.
+              </p>
+              <a class="card-link" href="chaos-soak-and-split-brain-fencing/">
+                Read the full technical deep dive &rarr;
+              </a>
+            </article>
           </div>
         </div>
       </section>

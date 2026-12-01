@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Flattening 16-Layer Snapshot Chains to O(1) &amp; Accelerating 4 KiB Compressed RMW by 20.5× — RustStor Engineering</title>
+    <meta
+      name="description"
+      content="How RustStor's AncestorLineageCache flattens 16-layer Copy-on-Write snapshot reads (8.1x–15.2x speedup) and how RS64 64 KiB sub-block compression speeds up 4 KiB partial reads and RMW by 14x–20.5x."
+    />
+    <link rel="canonical" href="https://ruststor.com/blog/o1-snapshot-lineage-and-rs64/" />
+    <meta property="og:site_name" content="RustStor" />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://ruststor.com/blog/o1-snapshot-lineage-and-rs64/" />
+    <meta property="og:title" content="Flattening 16-Layer Snapshot Chains to O(1) &amp; Accelerating 4 KiB Compressed RMW by 20.5×" />
+    <meta
+      property="og:description"
+      content="Lock-free O(1) AncestorLineageCache (~24 MiB RAM for 1 TiB of chunks), RS64 64 KiB sub-block LZ4/Zstd framing, and 3.50 GiB/s single-core SIMD Reed-Solomon EC."
+    />
+    <meta property="og:image" content="https://ruststor.com/blog/o1-snapshot-lineage-and-rs64/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Flattening 16-Layer Snapshot Chains to O(1) &amp; RS64 Compression in RustStor" />
+    <meta name="twitter:description" content="8.1x–15.2x faster deep snapshot reads with AncestorLineageCache and 14x–20.5x faster 4 KiB compressed read/RMW with RS64." />
+    <meta name="twitter:image" content="https://ruststor.com/blog/o1-snapshot-lineage-and-rs64/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "Flattening 16-Layer Snapshot Chains to O(1) and Accelerating 4 KiB Compressed Overwrites by 20.5x",
+        "datePublished": "2026-12-01",
+        "dateModified": "2026-12-01",
+        "author": { "@type": "Person", "name": "HoanNV" },
+        "publisher": { "@type": "Organization", "name": "RustStor", "url": "https://ruststor.com/" },
+        "mainEntityOfPage": "https://ruststor.com/blog/o1-snapshot-lineage-and-rs64/",
+        "image": "https://ruststor.com/blog/o1-snapshot-lineage-and-rs64/og-image.png"
+      }
+    </script>
+    <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-64.png?v=2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=2" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../../styles.css" />
+    <link rel="stylesheet" href="../blog.css" />
+    <script type="module" src="../../app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="site-logo" href="../../" aria-label="RustStor home">
+          <img class="logo-mark" src="../../favicon-64.png?v=2" alt="" width="32" height="32" />
+          <span>ruststor</span>
+          <span class="version-pill">v1.2.149</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary">
+          <button class="menu-button" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" />
+            </svg>
+            <span>Menu</span>
+          </button>
+
+          <ul id="site-menu" class="site-menu" popover="auto">
+            <li><a href="../../#architecture">Architecture</a></li>
+            <li><a href="../../#benchmarks">Benchmarks</a></li>
+            <li><a href="../../#cli">CLI</a></li>
+            <li><a href="../../#ecosystem">OpenStack &amp; K8s</a></li>
+            <li><a href="../../#faq">FAQ</a></li>
+            <li><a href="../" aria-current="page">Blog</a></li>
+            <li>
+              <a class="nav-cta" href="https://github.com/ruststor/ruststor" target="_blank" rel="noopener noreferrer">
+                GitHub Docs &rarr;
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <article>
+        <header class="blog-hero">
+          <div class="container">
+            <div class="article-shell">
+              <nav class="breadcrumb" aria-label="Breadcrumb">
+                <a href="../../">RustStor</a>
+                <span aria-hidden="true">/</span>
+                <a href="../">Engineering Blog</a>
+                <span aria-hidden="true">/</span>
+                <span>Snapshots &amp; RS64</span>
+              </nav>
+
+              <h1 class="article-title">
+                Flattening 16-Layer Snapshot Chains to O(1) &mdash; and Accelerating 4 KiB Compressed Reads &amp; RMW by 20.5&times;
+              </h1>
+
+              <p class="article-subtitle">
+                Enterprise data services&mdash;deep snapshots, inline compression, and Erasure Coding&mdash;usually destroy
+                4 KiB database latency. Here is how RustStor keeps 16-layer snapshot reads flat (&lt;1.8% delta) and cuts
+                4 KiB LZ4 decompression from 90.25 &micro;s to 4.40 &micro;s.
+              </p>
+
+              <div class="article-meta">
+                <span>By <strong>HoanNV</strong> (RustStor)</span>
+                <span>&middot;</span>
+                <time datetime="2026-12-01">December 1, 2026</time>
+                <span>&middot;</span>
+                <span>7 min read</span>
+                <span>&middot;</span>
+                <a href="https://github.com/ruststor/ruststor/blob/main/docs/architecture/09-snapshots-clones-and-lineage-cache.md" target="_blank" rel="noopener noreferrer">
+                  Lineage &amp; RS64 Docs &rarr;
+                </a>
+              </div>
+
+              <div class="article-stat-strip">
+                <div class="stat-pill">
+                  <div class="val cyan">8.1&times;&ndash;15.2&times;</div>
+                  <div class="lbl">Speedup at Depth D=16</div>
+                </div>
+                <div class="stat-pill">
+                  <div class="val accent">4.40 &micro;s</div>
+                  <div class="lbl">4K LZ4 Partial Read (20.5&times;)</div>
+                </div>
+                <div class="stat-pill">
+                  <div class="val accent">15.38 &micro;s</div>
+                  <div class="lbl">4K LZ4 RMW Overwrite (14.0&times;)</div>
+                </div>
+                <div class="stat-pill">
+                  <div class="val emerald">3.50 GiB/s</div>
+                  <div class="lbl">Single-Core SIMD EC Encode</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div class="article-body">
+          <div class="container">
+            <div class="prose">
+              <h2>1. The Hidden Tax of Layered Redo-Model Snapshots</h2>
+              <p>
+                RustStor uses a centralized <strong>Redo-Model (Redirect-on-Write)</strong> snapshot engine coordinated by
+                OpenRaft. Taking a snapshot freezes the active volume&rsquo;s physical UUID as an immutable snapshot and
+                atomically creates a new Active Head pointing <code>parent_id</code> to it&mdash;copying zero bytes in a single
+                Raft metadata commit.
+              </p>
+              <p>
+                That makes snapshot creation instantaneous, but naive Redo-Model chains pay an ugly price as depth <em>D</em> grows:
+              </p>
+              <ul>
+                <li><strong>Read amplification:</strong> A single <code>4 MiB</code> chunk holds <code>1,024</code> 4 KiB blocks. Reading 1,024 inherited 4 KiB blocks from a base image at depth <code>D = 16</code> without lineage caching triggers <strong><code>1,024 &times; 17 = 17,408</code> sequential RPCs</strong> (16 intermediate <code>ENOENT</code> misses per read).</li>
+                <li><strong>Sparse hole &amp; <code>qemu-img map</code> storms:</strong> Probing an unallocated hole pays <code>D + 1</code> sequential network round trips every single time.</li>
+              </ul>
+
+              <h2>2. The Immutable Ancestor Invariant &amp; <code>AncestorLineageCache</code></h2>
+              <p>
+                In RustStor&rsquo;s Redo-Model, <strong>only the Active Head is mutable</strong>. Every ancestor behind
+                <code>head.parent_id</code> is 100% immutable (<code>is_snapshot == true</code>). That yields a remarkably clean
+                invariant: for any <code>(first_parent_id, chunk_idx)</code> pair, its resolution across the entire ancestor chain
+                is permanently one of two states until <code>head.parent_id</code> changes:
+              </p>
+              <ul>
+                <li><code>AncestorDisposition::Present(ancestor_vol_id)</code> &mdash; jump directly to the nearest ancestor holding the chunk in <strong>1 RPC</strong>.</li>
+                <li><code>AncestorDisposition::SparseHole</code> &mdash; chunk does not exist in any ancestor; return zeroes immediately with <strong>0 ancestor RPCs</strong>.</li>
+              </ul>
+
+              <div class="callout cyan">
+                <p class="callout-title">Zero-Heap Lock-Free Implementation (<code>client/src/lineage_cache.rs</code>)</p>
+                <p>
+                  The cache is a <code>DashMap&lt;u64, (InlineVolStr, u64, AncestorDisposition)&gt;</code> keyed by 64-bit
+                  <code>fnv1a(first_parent_id, chunk_idx)</code> with a stack-stored 63-byte <code>InlineVolStr</code> for
+                  collision-safe equality checks (zero heap allocations). Capped at <code>262,144</code> entries
+                  (<strong>~24 MiB RAM</strong> addresses <strong>1 TiB</strong> of 4 MiB chunks), it accelerates reads,
+                  first partial CoW copy-ups, and <code>qemu-img map</code> probes alike, and synchronously invalidates on
+                  rollback, snapshot deletion, or flatten.
+                </p>
+              </div>
+
+              <h3>Empirical DataNode Results Across <code>D = 1, 8, 16</code></h3>
+              <p>
+                Measured against a live DataNode (<code>128 &times; 4 KiB</code> sequential ops per scenario):
+              </p>
+
+              <div tabindex="0" role="region" aria-labelledby="lineage-table-caption" class="table-wrapper">
+                <table
+                  class="data-table"
+                  style="--label-2: 'Uncached O(D)'; --label-3: 'LineageCache O(1)'; --label-4: 'Speedup'"
+                >
+                  <caption id="lineage-table-caption">
+                    Deep Snapshot Chain Benchmark (D = 1, 8, 16 Layers — 128 × 4 KiB Ops)
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Depth &amp; Scenario</th>
+                      <th scope="col">Uncached O(D)</th>
+                      <th scope="col">AncestorLineageCache O(1)</th>
+                      <th scope="col">Speedup</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">D = 1 &middot; Base-Image 4K Read</th>
+                      <td>77.80 ms (1,645 IOPS)</td>
+                      <td><strong>75.08 ms</strong> (1,705 IOPS)</td>
+                      <td><code>1.04&times;</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">D = 8 &middot; Base-Image 4K Read</th>
+                      <td>331.48 ms (386 IOPS)</td>
+                      <td><strong>75.08 ms</strong> (1,705 IOPS)</td>
+                      <td><code>4.41&times;</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">D = 16 &middot; Base-Image 4K Read</th>
+                      <td>619.31 ms (207 IOPS)</td>
+                      <td><strong>76.41 ms</strong> (1,675 IOPS)</td>
+                      <td><code>8.11&times;</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">D = 16 &middot; Sparse Hole 4K Read</th>
+                      <td>612.84 ms (209 IOPS)</td>
+                      <td><strong>41.80 ms</strong> (3,062 IOPS)</td>
+                      <td><code>14.66&times;</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">D = 16 &middot; <code>qemu-img map</code> Probe</th>
+                      <td>630.47 ms (203 IOPS)</td>
+                      <td><strong>41.53 ms</strong> (3,082 IOPS)</td>
+                      <td><code>15.18&times;</code></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <p>
+                Notice the curve: base-image read time stays virtually identical from 1 layer to 16 layers
+                (<strong><code>75.08 ms</code> &rarr; <code>75.08 ms</code> &rarr; <code>76.41 ms</code></strong>, under
+                <code>1.8%</code> delta), while OpenRaft enforces a hard <code>MAX_SNAPSHOT_CHAIN_DEPTH = 64</code> limit,
+                <code>HEALTH_WARN</code> at depth &ge; 8, and lease-fenced rollback so mounted VMs can never be corrupted.
+              </p>
+
+              <h2>3. Solving Compressed 4 KiB RMW Amplification with <code>RS64</code></h2>
+              <p>
+                Whole-object compression (compressing an entire <code>1 MiB</code> or <code>4 MiB</code> object as one stream)
+                looks great on sequential throughput benchmarks and terrible on OLTP databases. Modifying a single 4 KiB page
+                inside a compressed 1 MiB chunk forces the OSD to decompress the entire 1 MiB stream, patch 4 KiB, and
+                recompress 1 MiB&mdash;burning <code>214.68 &micro;s</code> in LZ4 or <code>835.96 &micro;s</code> in Zstd.
+              </p>
+              <p>
+                RustStor&rsquo;s <strong><code>RS64</code> sub-block framed format</strong> splits every compressed object into
+                independent <strong>64 KiB sub-blocks</strong> indexed by a compact 8-byte/entry offset directory:
+              </p>
+              <ul>
+                <li><strong>4 KiB partial read (<code>decompress_range</code>):</strong> Decompresses <em>only</em> the single 64 KiB sub-block covering the requested offset.</li>
+                <li><strong>4 KiB partial overwrite (<code>patch_compressed_payload</code>):</strong> Decompresses and recompresses only the affected 64 KiB sub-block while verbatim-copying the remaining 15 sub-blocks with zero recompression CPU.</li>
+              </ul>
+
+              <div tabindex="0" role="region" aria-labelledby="rs64-table-caption" class="table-wrapper">
+                <table
+                  class="data-table"
+                  style="--label-2: 'RS64 (64 KiB Frame)'; --label-3: 'Whole 1 MiB Stream'; --label-4: 'Speedup'"
+                >
+                  <caption id="rs64-table-caption">
+                    4 KiB Partial Read &amp; RMW Overwrite Inside a 1 MiB Compressed Object (500 Iterations, --release)
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Operation &amp; Codec</th>
+                      <th scope="col">RS64 Sub-Block</th>
+                      <th scope="col">Full 1 MiB Stream</th>
+                      <th scope="col">Speedup</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">4 KiB Partial Read &middot; LZ4</th>
+                      <td><strong>4.40 &micro;s</strong></td>
+                      <td>90.25 &micro;s</td>
+                      <td><code>20.5&times; faster</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">4 KiB RMW Overwrite &middot; LZ4</th>
+                      <td><strong>15.38 &micro;s</strong></td>
+                      <td>214.68 &micro;s</td>
+                      <td><code>14.0&times; faster</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">4 KiB Partial Read &middot; Zstd</th>
+                      <td><strong>25.00 &micro;s</strong></td>
+                      <td>412.29 &micro;s</td>
+                      <td><code>16.5&times; faster</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">4 KiB RMW Overwrite &middot; Zstd</th>
+                      <td><strong>53.88 &micro;s</strong></td>
+                      <td>835.96 &micro;s</td>
+                      <td><code>15.5&times; faster</code></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <h2>4. Live Cluster Proof: Inline LZ4 &amp; SIMD Erasure Coding over RoCEv2</h2>
+              <p>
+                Paired with contiguous-memory SIMD Galois Field <code>GF(2^16)</code> Reed-Solomon Erasure Coding
+                (<code>EC 2+1</code>, <code>4+2</code>, <code>8+4</code> encoding at <strong><code>1,498 &ndash; 3,588 MiB/s</code>
+                / up to <code>3.50 GiB/s</code></strong> on a single CPU core, with a 16 KiB <code>EC 4+2</code> stripe encoded
+                in just <code>4.76 &micro;s</code>), live Dual-Plane RoCEv2 benchmarks confirm enterprise data services stay in
+                sub-millisecond territory:
+              </p>
+              <ul>
+                <li><strong><code>RF=3</code> + Inline LZ4 (16W):</strong> <code>326,438 IOPS</code> 4K Rand-Read (<code>P50 42 &micro;s</code>, virtually identical to uncompressed <code>335,146 IOPS</code>), <strong><code>6.77 GB/s</code></strong> 64K Rand-Read, and <code>77,181 IOPS</code> 4K Seq-Write (<code>P50 172 &micro;s</code>).</li>
+                <li><strong><code>RS(4+2)</code> Erasure Coding (1.5&times; overhead vs. 3.0&times; RF=3):</strong> <strong><code>2.69 GB/s</code></strong> 64K Full-Stripe Read (<code>P50 353 &micro;s</code>, <code>P99 667 &micro;s</code>) with automatic read-repair on CRC32C mismatch or downed shards.</li>
+              </ul>
+
+              <div class="cta-box article-cta">
+                <div class="cta-copy">
+                  <h2>Read the full snapshot &amp; EC microbenchmark specs.</h2>
+                  <p>
+                    Explore the complete lineage architecture, atomic group snapshots, and Reed-Solomon tables on GitHub.
+                  </p>
+                </div>
+                <div class="hero-actions" style="margin: 0">
+                  <a class="btn btn-primary" href="https://github.com/ruststor/ruststor/blob/main/docs/architecture/09-snapshots-clones-and-lineage-cache.md" target="_blank" rel="noopener noreferrer">
+                    Read 09-snapshots-clones-and-lineage-cache.md
+                  </a>
+                  <a class="btn btn-secondary" href="../chaos-soak-and-split-brain-fencing/">
+                    Next: 2,355 Chaos Cycles &amp; Split-Brain &rarr;
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-inner">
+          <div>
+            <strong style="color: var(--text-primary)">RustStor</strong> &mdash; Block Storage. Never Blocked.<br />
+            Copyright &copy; 2026 HoanNV (RustStor). All Rights Reserved.
+          </div>
+          <div class="footer-links">
+            <a href="../../">Home</a>
+            <a href="../">Blog</a>
+            <a href="https://github.com/ruststor" target="_blank" rel="noopener noreferrer">GitHub Org</a>
+            <a href="mailto:contact@ruststor.com">Contact</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

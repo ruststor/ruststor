@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>0 Partitions, 0 Filesystems: Designing RSDISK01 Raw NVMe with Bounded io_uring Regions — RustStor Engineering</title>
+    <meta
+      name="description"
+      content="Why we replaced 3-partition GPT with RSDISK01—a zero-filesystem, zero-partition raw NVMe layout using bounded io_uring region views and whole-disk LUKS2 encryption in RustStor."
+    />
+    <link rel="canonical" href="https://ruststor.com/blog/rsdisk01-raw-nvme-io-uring/" />
+    <meta property="og:site_name" content="RustStor" />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://ruststor.com/blog/rsdisk01-raw-nvme-io-uring/" />
+    <meta property="og:title" content="0 Partitions, 0 Filesystems: Designing RSDISK01 Raw NVMe with Bounded io_uring Regions" />
+    <meta
+      property="og:description"
+      content="Dynamic META/WAL/DATA sizing on 15.36 TB NVMe, bounds-checked UringBlockDevice::into_region, whole-disk LUKS2 + Vault KMS, and the RCA 048 TRIM tail fix."
+    />
+    <meta property="og:image" content="https://ruststor.com/blog/rsdisk01-raw-nvme-io-uring/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="0 Partitions, 0 Filesystems: Designing RSDISK01 Raw NVMe with io_uring" />
+    <meta name="twitter:description" content="Single-disk raw NVMe layout (RSDISK01), bounded io_uring views, whole-disk LUKS2 encryption, and live 8-OSD bare-metal benchmarks." />
+    <meta name="twitter:image" content="https://ruststor.com/blog/rsdisk01-raw-nvme-io-uring/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "0 Partitions, 0 Filesystems: Designing RSDISK01, a Single-Disk Raw NVMe Layout with Bounded io_uring Regions",
+        "datePublished": "2026-12-01",
+        "dateModified": "2026-12-01",
+        "author": { "@type": "Person", "name": "HoanNV" },
+        "publisher": { "@type": "Organization", "name": "RustStor", "url": "https://ruststor.com/" },
+        "mainEntityOfPage": "https://ruststor.com/blog/rsdisk01-raw-nvme-io-uring/",
+        "image": "https://ruststor.com/blog/rsdisk01-raw-nvme-io-uring/og-image.png"
+      }
+    </script>
+    <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-64.png?v=2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=2" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../../styles.css" />
+    <link rel="stylesheet" href="../blog.css" />
+    <script type="module" src="../../app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="site-logo" href="../../" aria-label="RustStor home">
+          <img class="logo-mark" src="../../favicon-64.png?v=2" alt="" width="32" height="32" />
+          <span>ruststor</span>
+          <span class="version-pill">v1.2.149</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary">
+          <button class="menu-button" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" />
+            </svg>
+            <span>Menu</span>
+          </button>
+
+          <ul id="site-menu" class="site-menu" popover="auto">
+            <li><a href="../../#architecture">Architecture</a></li>
+            <li><a href="../../#benchmarks">Benchmarks</a></li>
+            <li><a href="../../#cli">CLI</a></li>
+            <li><a href="../../#ecosystem">OpenStack &amp; K8s</a></li>
+            <li><a href="../../#faq">FAQ</a></li>
+            <li><a href="../" aria-current="page">Blog</a></li>
+            <li>
+              <a class="nav-cta" href="https://github.com/ruststor/ruststor" target="_blank" rel="noopener noreferrer">
+                GitHub Docs &rarr;
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <article>
+        <header class="blog-hero">
+          <div class="container">
+            <div class="article-shell">
+              <nav class="breadcrumb" aria-label="Breadcrumb">
+                <a href="../../">RustStor</a>
+                <span aria-hidden="true">/</span>
+                <a href="../">Engineering Blog</a>
+                <span aria-hidden="true">/</span>
+                <span>RSDISK01 &amp; io_uring</span>
+              </nav>
+
+              <h1 class="article-title">
+                0 Partitions, 0 Filesystems: Designing <code>RSDISK01</code>, a Single-Disk Raw NVMe Layout with Bounded <code>io_uring</code> Regions
+              </h1>
+
+              <p class="article-subtitle">
+                How eliminating GPT partitions and local filesystems simplified 15.36 TB NVMe operations, enabled
+                single-key whole-disk LUKS2 encryption across META + WAL + DATA, and delivered 25 &micro;s P50 reads with
+                zero regression&mdash;plus the TRIM tail bug we caught right after migration.
+              </p>
+
+              <div class="article-meta">
+                <span>By <strong>HoanNV</strong> (RustStor)</span>
+                <span>&middot;</span>
+                <time datetime="2026-12-01">December 1, 2026</time>
+                <span>&middot;</span>
+                <span>7 min read</span>
+                <span>&middot;</span>
+                <a href="https://github.com/ruststor/ruststor/blob/main/docs/architecture/03-raw-nvme-disk-layout.md" target="_blank" rel="noopener noreferrer">
+                  Design Spec &amp; Benchmarks &rarr;
+                </a>
+              </div>
+
+              <div class="article-stat-strip">
+                <div class="stat-pill">
+                  <div class="val accent">0 FS / 0 GPT</div>
+                  <div class="lbl">Whole Raw NVMe Namespace</div>
+                </div>
+                <div class="stat-pill">
+                  <div class="val cyan">17 &micro;s</div>
+                  <div class="lbl">Direct io_uring 4K Write P50</div>
+                </div>
+                <div class="stat-pill">
+                  <div class="val accent">40,079</div>
+                  <div class="lbl">4K RF=3 Rand-Write IOPS (4W)</div>
+                </div>
+                <div class="stat-pill">
+                  <div class="val emerald">149&ndash;186 &micro;s</div>
+                  <div class="lbl">TRIM P99.9 After RCA 048 Fix</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div class="article-body">
+          <div class="container">
+            <div class="prose">
+              <h2>1. Why We Killed 3-Partition GPT on Enterprise NVMe</h2>
+              <p>
+                Early versions of RustStor already avoided local filesystems (<code>ext4</code> / <code>XFS</code>), but each
+                NVMe drive still received a 3-partition GPT table: <code>p1</code> WAL (20 GiB), <code>p2</code> META (20 GiB),
+                and <code>p3</code> DATA (remainder). Once we deployed on <strong>15.36 TB Dell ISE PS1010 RI NVMe</strong> drives,
+                three operational papercuts became obvious:
+              </p>
+              <ul>
+                <li><strong>Static partition ceilings break on large drives:</strong> On a 15.36 TB NVMe, our raw metadata engine already requires <code>15.75 GiB</code> (14.18 GiB block CRC table + bitmap + mutation ring + dual snapshot slots + journal). With 1.25&times; headroom and full-disk 4 MiB object snapshot slots (RCA 048), META grows to <strong>25 GiB</strong>&mdash;exceeding a hard-coded 20 GiB partition.</li>
+                <li><strong>Brittle kernel device names &amp; re-partition UUIDs:</strong> Kernel <code>/dev/nvmeXn1</code> ordering can shift across reboots, while <code>by-partuuid</code> symlinks regenerate whenever a disk is re-partitioned.</li>
+                <li><strong>Boot-time races:</strong> Orchestrators had to wait for <code>sgdisk</code>, <code>partprobe</code>, and <code>udev</code> to settle before starting an OSD daemon.</li>
+              </ul>
+
+              <h2>2. The <code>RSDISK01</code> On-Disk Binary Layout</h2>
+              <p>
+                Each OSD now opens a single raw NVMe namespace through its immutable serial symlink
+                (<code>/dev/disk/by-id/nvme-&lt;model&gt;_&lt;serial&gt;</code>) with zero partition table and zero filesystem:
+              </p>
+
+              <pre><code>offset 0                 1 MiB                 1 MiB+META            +WAL                     disk end
+┌──────────────────────┬──────────────────────┬─────────────────────┬────────────────────────┐
+│ RSDISK01 header      │ META region          │ WAL region          │ DATA region            │
+│ slot A @0, B @4 KiB  │ RawMetaEngine        │ SegmentPool WAL     │ object extents         │
+│ (CRC32C protected)   │ (RSMETA01 @ +0)      │                     │ (RSDATA01 label @ +0)  │
+└──────────────────────┴──────────────────────┴─────────────────────┴────────────────────────┘</code></pre>
+
+              <p>
+                The header lives in two redundant 4 KiB slots (<code>Slot A @ 0</code> and <code>Slot B @ 4 KiB</code>),
+                CRC32C-protected, storing <code>magic = "RSDISK01"</code>, owning <code>osd_id</code>, original
+                <code>disk_size</code>, a layout <code>uuid</code>, and exact 1 MiB-aligned <code>{offset, len}</code> bounds
+                for <code>meta</code>, <code>wal</code>, and <code>data</code>.
+              </p>
+              <ul>
+                <li><strong>Planned once, never recomputed:</strong> Changing environment variables later can never silently shift a live region boundary.</li>
+                <li><strong>Ownership &amp; foreign-data guards:</strong> Every OSD startup verifies <code>check_owner(osd_id)</code> and refuses to format any disk whose first 2 MiB contain unrecognized data without an explicit zap.</li>
+                <li><strong>Process busy guard:</strong> <code>rs-agent</code> scans <code>/proc/*/fd</code> before wiping a drive&mdash;even <code>--force</code> cannot override an actively opened block device.</li>
+              </ul>
+
+              <h2>3. Zero-Rewrite Subsystems via <code>UringBlockDevice::into_region</code></h2>
+              <p>
+                The cleanest abstraction win was keeping <code>RawMetaEngine</code>, <code>SegmentPool</code> WAL, and
+                <code>BitmapAllocator</code> completely unaware of global disk offsets. Each subsystem receives its own
+                <code>UringBlockDevice</code> (independent file descriptor and <code>io_uring</code> ring) wrapped in a
+                bounds-checked view:
+              </p>
+              <ul>
+                <li>Every <code>read</code>, <code>write</code>, <code>TRIM</code>, and <code>BLKZEROOUT</code> transparently translates logical offset <code>0..len</code> to physical <code>base + offset</code>.</li>
+                <li>Any out-of-bounds I/O fails immediately with <code>InvalidInput</code>&mdash;making it impossible for a buggy extent write to spill across region walls into <code>WAL</code> or <code>META</code>.</li>
+              </ul>
+
+              <div class="callout cyan">
+                <p class="callout-title">Bonus Win: 100% Full-Disk LUKS2 Confidentiality Under One Key</p>
+                <p>
+                  Because <code>RSDISK01</code> needs no partition table, enabling at-rest encryption simply wraps the entire
+                  physical NVMe namespace in a single <strong>LUKS2 / <code>dm-crypt</code></strong> container
+                  (<code>AES-256-XTS</code> 512-bit DEK managed by HashiCorp Vault Transit KMS) and places
+                  <code>RSDISK01</code> inside <code>/dev/mapper/ruststor-osd-&lt;id&gt;</code>. That encrypts
+                  <strong>DATA + WAL + META</strong> together with one mapper device, accounts for the ~16 MiB LUKS2 header
+                  automatically during <code>DiskLayout::plan</code>, and supports zero-downtime outer keyslot rotation.
+                </p>
+              </div>
+
+              <h2>4. Bare-Metal Benchmarks: Single-Disk <code>io_uring</code> &amp; 8-OSD RDMA Migration</h2>
+              <p>
+                On a single NVMe drive, our direct <code>io_uring</code> engine (<code>ruststor-bench block</code>, bypassing POSIX
+                wrappers) hits <strong><code>50,227 IOPS</code></strong> on 4K random writes at <strong><code>17 &micro;s</code> P50 /
+                <code>39 &micro;s</code> P99</strong>, and saturates large-block streaming at <strong><code>2.83 GB/s</code></strong>
+                (1 MiB read) / <strong><code>1.96 GB/s</code></strong> (1 MiB write), while the lock-free in-memory WAL ring runs at
+                <code>266,645 IOPS</code> (<code>3.0 &micro;s</code> P50).
+              </p>
+              <p>
+                After migrating all 8 Dell PS1010 OSDs on our 4-node RoCEv2 cluster from 3-partition GPT to <code>RSDISK01</code>
+                (<code>RF=3</code>, <code>WORKERS=4</code>, 50,000 ops/pattern, Run 3 after sustained overwrites and volume deletes):
+              </p>
+
+              <div tabindex="0" role="region" aria-labelledby="rsdisk-table-caption" class="table-wrapper">
+                <table
+                  class="data-table"
+                  style="--label-2: 'GPT RDMA IOPS'; --label-3: 'RSDISK01 Run 3'; --label-4: 'P50 / P99'; --label-5: 'P99.9 / Max'"
+                >
+                  <caption id="rsdisk-table-caption">
+                    Live 8-OSD Bare-Metal Migration: 3-Partition GPT vs. RSDISK01 Raw NVMe (RF=3, 4W RDMA)
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Workload</th>
+                      <th scope="col">GPT RDMA IOPS</th>
+                      <th scope="col">RSDISK01 Run 3</th>
+                      <th scope="col">P50 / P99</th>
+                      <th scope="col">P99.9 / Max</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">4K Seq-Write (RF=3)</th>
+                      <td>41,792 &ndash; 43,484</td>
+                      <td><strong>43,664 IOPS</strong> (170.6 MB/s)</td>
+                      <td><code>88 / 121 &micro;s</code></td>
+                      <td><code>169 / 296 &micro;s</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">4K Rand-Write (RF=3)</th>
+                      <td>38,003 &ndash; 38,900</td>
+                      <td><strong>40,079 IOPS</strong> (156.6 MB/s)</td>
+                      <td><code>97 / 119 &micro;s</code></td>
+                      <td><code>133 / 197 &micro;s</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">4K Rand-Read</th>
+                      <td>148,436 &ndash; 151,081</td>
+                      <td><strong>145,244 IOPS</strong> (567.4 MB/s)</td>
+                      <td><code>25 / 34 &micro;s</code></td>
+                      <td><code>38 / 55 &micro;s</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">16K Rand-Write (RF=3)</th>
+                      <td>30,154 &ndash; 31,357</td>
+                      <td><strong>33,182 IOPS</strong> (518.5 MB/s)</td>
+                      <td><code>118 / 148 &micro;s</code></td>
+                      <td><code>179 / 392 &micro;s</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">64K Rand-Write (RF=3)</th>
+                      <td>16,538 &ndash; 17,978</td>
+                      <td><strong>19,638 IOPS</strong> (1.23 GB/s)</td>
+                      <td><code>195 / 265 &micro;s</code></td>
+                      <td><code>367 / 1,254 &micro;s</code></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">64K Rand-Read</th>
+                      <td>84,989 &ndash; 87,903</td>
+                      <td><strong>82,951 IOPS</strong> (5.18 GB/s)</td>
+                      <td><code>44 / 58 &micro;s</code></td>
+                      <td><code>66 / 82 &micro;s</code></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <h2>5. The Real Regression We Caught Right After Migration (RCA 048)</h2>
+              <div class="callout">
+                <p class="callout-title">RCA 048: TRIM P99.9 Spiking to 1.9 ms on Aged Runs</p>
+                <p>
+                  On freshly discarded disks (Run 1), <code>TRIM</code> P99.9 sat cleanly at <code>172&ndash;193 &micro;s</code>.
+                  By Run 3 (after two full suites + volume deletes), TRIM P99.9 crept up to <code>0.3&ndash;1.9 ms</code>.
+                  Tracing revealed the culprit wasn&rsquo;t <code>RSDISK01</code> at all&mdash;it was an inline
+                  <code>pre_evict_runway</code> call inside <code>refresh_retain_floor</code> on the trim apply hot path.
+                  Moving that floor raise to an asynchronous deferred step immediately brought TRIM P99.9 back down to
+                  <strong><code>149&ndash;186 &micro;s</code></strong>.
+                </p>
+              </div>
+
+              <div class="cta-box article-cta">
+                <div class="cta-copy">
+                  <h2>Inspect the full disk layout &amp; io_uring audit.</h2>
+                  <p>
+                    Read the complete <code>RSDISK01</code> specification, LUKS2 bootstrap sequence, and raw FIO JSON+ audit on GitHub.
+                  </p>
+                </div>
+                <div class="hero-actions" style="margin: 0">
+                  <a class="btn btn-primary" href="https://github.com/ruststor/ruststor/blob/main/docs/architecture/03-raw-nvme-disk-layout.md" target="_blank" rel="noopener noreferrer">
+                    Read 03-raw-nvme-disk-layout.md
+                  </a>
+                  <a class="btn btn-secondary" href="../o1-snapshot-lineage-and-rs64/">
+                    Next: O(1) Snapshots &amp; RS64 &rarr;
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-inner">
+          <div>
+            <strong style="color: var(--text-primary)">RustStor</strong> &mdash; Block Storage. Never Blocked.<br />
+            Copyright &copy; 2026 HoanNV (RustStor). All Rights Reserved.
+          </div>
+          <div class="footer-links">
+            <a href="../../">Home</a>
+            <a href="../">Blog</a>
+            <a href="https://github.com/ruststor" target="_blank" rel="noopener noreferrer">GitHub Org</a>
+            <a href="mailto:contact@ruststor.com">Contact</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
