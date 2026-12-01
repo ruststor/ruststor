@@ -43,7 +43,7 @@
 | **Network Transport** | Dual-Stack **RDMA RoCEv2** (`ibverbs` RC queue-pairs, Two-Sided & One-Sided `IBV_WR_RDMA_WRITE_WITH_IMM`, Dekker-safe `AsyncFd` CQ, NUMA affinity) and **QUIC (mTLS, 0-RTT disabled for replay safety)**; zero-copy `rkyv` wire format; optional runtime **Symmetric Fast-Quorum (`fast_commit`)** and **Hedged Reads**. |
 | **Data Protection & Efficiency** | Multi-way Replication (`RF=2/3`), SIMD Reed-Solomon Erasure Coding (`2+1`, `4+2`, `8+4`) with auto read-repair, per-block 4 KiB CRC32C checksums + continuous auto-healing scrubber, 64 KiB sub-block inline compression (`RS64` LZ4/Zstd), **Per-Volume Envelope Encryption (`ChaCha20-256 + HMAC-SHA256`, $O(1)$ KEK rotation & crypto-shredding)**, and **Whole-Disk `LUKS2 / dm-crypt` + Vault Transit KMS**. |
 | **Snapshots, Clones & DR** | Redo-model snapshots, clones, and **atomic Multi-Volume Group Snapshots** with $O(1)$ `AncestorLineageCache`, monotonic OSD volume lease fencing, online resize & TRIM/DISCARD, `ENOSPC` full-ratio & `EDQUOT` pool quota enforcement, and cross-cluster **Async Volume Mirroring DR (`rs-mirror`)**. |
-| **Access Protocols & Ecosystem** | Native **QEMU/KVM** block driver (`libclient.so` async coroutine AIO), full **OpenStack Cinder** driver (Glance $O(1)$ fast-clone, live migration, multi-attach, consistency groups, storage-assisted migration/S3 backup, Cinder Replication v2.1 DR), **Kubernetes CSI v1.5+**, **NVMe-oF/TCP** with Linux ANA multipathing, **VDUSE**, **NBD**, and native **FIO** IO engine. |
+| **Access Protocols & Ecosystem** | Native **QEMU/KVM** block driver (`libclient.so` async coroutine AIO), full **OpenStack Cinder** driver (Glance $O(1)$ fast-clone, live migration, multi-attach, consistency groups, storage-assisted migration/S3 backup, Cinder Replication v2.1 DR), **Kubernetes CSI v1.9**, **NVMe-oF/TCP** with Linux ANA multipathing, **VDUSE**, **NBD**, and native **FIO** IO engine. |
 
 ---
 
@@ -149,7 +149,7 @@ All figures below come from internal physical-cluster benchmarks and automated q
 - **Live Enterprise Data Services over Dual-Plane RDMA (`16W`):**
   - Inline **LZ4** (`RF=3`): `4 KiB` Rand-Read **`326,438 IOPS`** (`P50 42 µs`), `64 KiB` Rand-Read **`6.77 GB/s`**, `4 KiB` Seq-Write **`77,181 IOPS`** (`P50 172 µs`)
   - **Erasure Coding `RS(4+2)`** (`1.5×` overhead): `64 KiB` Full-Stripe Read **`2.69 GB/s`** (`P50 353 µs`, `P99 667 µs`), `16 KiB`/`64 KiB` Full-Stripe Write **`P50 560–635 µs`**
-  - **SIMD EC & `RS64` Microbenchmarks:** `1.56 – 3.51 GiB/s` single-core encode/reconstruct; **`14.0x – 20.5x`** faster 4 KiB random read/RMW vs whole-chunk compression
+  - **SIMD EC & `RS64` Microbenchmarks:** `1.5 – 3.5 GiB/s` (`1,498 – 3,588 MiB/s`) single-core encode; **`14.0x – 20.5x`** faster 4 KiB partial read/RMW vs whole-chunk compression
 - **Resilience & Production Qualification (`v1.2.139` – `v1.2.149`):**
   - **15 / 15 Production Quality Gates Passed** + **`2,355+` consecutive 72h Chaos Soak cycles** (`0%` corruption, `0` panics, `p50 = 5s` PG convergence)
   - **20 / 20 Linux `netns` Split-Brain & Network Partition Chaos Runs** passed with **0% data corruption** + **Deterministic Simulation Testing (DST)** regression coverage (`RCA-050`/`051`)
@@ -182,7 +182,7 @@ All figures below come from internal physical-cluster benchmarks and automated q
 | `02` | [RDMA RoCEv2 vs. QUIC Latency Comparison](docs/benchmarks/02-rdma-vs-quic-latency.md) | Bare-metal 3-node / 6-OSD NVMe Gen5 100GbE comparison: QUIC vs. RDMA RoCEv2 (`P50 25 µs` read, `P50 199 µs` RF=3 write) |
 | `03` | [Write-Path Latency Optimization & Quorum Decoupling](docs/benchmarks/03-write-path-latency-optimization.md) | Micro-stage write latency decomposition, decoupled replication runtime, spin fast-path, and NUMA CPU partitioning |
 | `04` | [`io_uring` Block & WAL Engine Benchmarks](docs/benchmarks/04-io-uring-block-and-wal-engine.md) | Direct `io_uring` FIO JSON+ audit, `NvmeDevice` block engine (`50k IOPS` 4K, `2.83 GB/s` 1M), and WAL queue-depth scaling |
-| `05` | [SIMD Reed-Solomon EC & `RS64` Compression Microbenchmarks](docs/benchmarks/05-erasure-coding-and-rs64-compression.md) | `EC 2+1 / 4+2 / 8+4` (`1.56–3.51 GiB/s` single-core) and 64 KiB sub-block compression (`14.0x–20.5x` RMW speedup) |
+| `05` | [SIMD Reed-Solomon EC & `RS64` Compression Microbenchmarks](docs/benchmarks/05-erasure-coding-and-rs64-compression.md) | `EC 2+1 / 4+2 / 8+4` (`1.5–3.5 GiB/s` single-core encode) and 64 KiB sub-block compression (`14.0x–20.5x` partial read/RMW speedup) |
 | `06` | [QEMU/KVM Native Block Driver & Database VM Benchmarks](docs/benchmarks/06-qemu-vm-and-database-workloads.md) | Native `ruststor://` C-ABI async coroutine AIO (`6.35x–7.27x` speedup vs. sync FFI) and KVM DB workload analysis |
 | `07` | [Comparison vs. Vitastor, Ceph, LINBIT, DAOS & Enterprise SAN](docs/benchmarks/07-sds-and-enterprise-san-comparison.md) | Theoretical latency model & architectural matrix against major SDS platforms and hardware SAN arrays |
 
