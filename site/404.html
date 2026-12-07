@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="noindex, follow" />
+    <title>404 — Page Not Found | RustStor</title>
+    <meta
+      name="description"
+      content="The requested page could not be found on RustStor."
+    />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png?v=2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+    <style>
+      .page-shell {
+        min-block-size: 100dvh;
+        display: flex;
+        flex-direction: column;
+      }
+      .error-main {
+        flex: 1 0 auto;
+        display: grid;
+        place-items: center;
+      }
+      .error-dot {
+        background: var(--accent);
+        box-shadow: 0 0 12px var(--accent);
+      }
+      .footer-brand {
+        color: var(--text-primary);
+      }
+    </style>
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body class="page-shell">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="site-logo" href="/" aria-label="RustStor home">
+          <img class="logo-mark" src="/favicon-64.png?v=2" alt="" width="32" height="32" />
+          <span>ruststor</span>
+          <span class="version-pill">v1.2.149</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary">
+          <button
+            class="menu-button"
+            type="button"
+            popovertarget="site-menu"
+            popovertargetaction="toggle"
+            aria-controls="site-menu"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" />
+            </svg>
+            <span>Menu</span>
+          </button>
+
+          <ul id="site-menu" class="site-menu" popover="auto">
+            <li><a href="/#architecture">Architecture</a></li>
+            <li><a href="/#benchmarks">Benchmarks</a></li>
+            <li><a href="/#cli">CLI</a></li>
+            <li><a href="/#ecosystem">OpenStack &amp; K8s</a></li>
+            <li><a href="/#qualification">Qualification</a></li>
+            <li><a href="/#roadmap">Roadmap</a></li>
+            <li><a href="/#faq">FAQ</a></li>
+            <li><a href="/blog/">Blog</a></li>
+            <li>
+              <a class="nav-cta" href="https://github.com/ruststor/ruststor" target="_blank" rel="noopener noreferrer">
+                GitHub Docs &rarr;
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content" class="error-main">
+      <section class="hero">
+        <div class="container hero-inner">
+          <div class="eyebrow">
+            <span class="status-dot error-dot" aria-hidden="true"></span>
+            <span>HTTP 404 &middot; NOT FOUND</span>
+          </div>
+          <h1><span class="gradient-text">Page Not Found</span></h1>
+          <p class="hero-lead">
+            The path you requested does not exist on <strong>ruststor.com</strong>, or it may have been moved.
+            Return to the overview or browse our engineering deep-dives.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="/">Back to Home</a>
+            <a class="btn btn-secondary" href="/blog/">Engineering Blog</a>
+            <a class="btn btn-secondary" href="https://github.com/ruststor/ruststor" target="_blank" rel="noopener noreferrer">
+              GitHub Docs &rarr;
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-inner">
+          <div>
+            <strong class="footer-brand">RustStor</strong> &mdash; Block Storage. Never Blocked.<br />
+            Copyright &copy; 2026 HoanNV (RustStor). All Rights Reserved.
+          </div>
+          <div class="footer-links">
+            <a href="/">Home</a>
+            <a href="/blog/">Blog</a>
+            <a href="https://github.com/ruststor" target="_blank" rel="noopener noreferrer">GitHub Org</a>
+            <a href="https://github.com/ruststor/cinder-driver" target="_blank" rel="noopener noreferrer">Cinder Driver</a>
+            <a href="https://github.com/ruststor/kvm-integration" target="_blank" rel="noopener noreferrer">KVM Integration</a>
+            <a href="https://github.com/ruststor/deploy" target="_blank" rel="noopener noreferrer">Observability</a>
+            <a href="mailto:contact@ruststor.com">Contact</a>
+          </div>
+        </div>
+        <p class="trademark-note">
+          RustStor is an independent software project and is not affiliated with or endorsed by the Rust Foundation.
+          All benchmark figures reflect verified bare-metal lab runs documented in the public repository.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
