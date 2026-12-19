@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Benchmark Thực Tế — RustStor NVMe Cho OpenStack, Proxmox &amp; Database</title>
+    <meta
+      name="description"
+      content="Báo cáo hiệu năng thực tế của RustStor trên cụm 3–4 máy chủ NVMe: 394.390 IOPS đọc 4K, 21.451 TPS PostgreSQL 16 trong máy ảo KVM, chạy mượt cả mạng 10/25GbE lẫn RDMA, 0% mất dữ liệu sau 72h giả lập sự cố."
+    />
+    <link rel="canonical" href="https://ruststor.com/vi/benchmark/" />
+    <link rel="alternate" hreflang="vi" href="https://ruststor.com/vi/benchmark/" />
+    <link rel="alternate" hreflang="en" href="https://ruststor.com/#benchmarks" />
+    <meta property="og:site_name" content="RustStor" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:url" content="https://ruststor.com/vi/benchmark/" />
+    <meta property="og:title" content="Benchmark Thực Tế — RustStor NVMe Cho OpenStack, Proxmox &amp; Database" />
+    <meta
+      property="og:description"
+      content="Số liệu đo trực tiếp trên cụm 3–4 server NVMe: 394k IOPS đọc, 21.451 TPS PostgreSQL 16 trong VM KVM, 76.654 IOPS MySQL 16K, 2.355+ chu kỳ chịu lỗi không mất dữ liệu."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://ruststor.com/og-image.png?v=2" />
+    <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-64.png?v=2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=2" />
+    <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="benchmark.css" />
+    <script type="module" src="../app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Chuyển tới nội dung chính</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand-cluster">
+          <a class="site-logo" href="../" aria-label="Trang chủ RustStor Việt Nam">
+            <img class="logo-mark" src="../../favicon-64.png?v=2" alt="" width="32" height="32" />
+            <span>ruststor</span>
+          </a>
+          <span class="region-pill">Doanh nghiệp</span>
+        </div>
+
+        <nav class="site-nav" aria-label="Điều hướng chính">
+          <button
+            class="menu-button"
+            type="button"
+            popovertarget="site-menu"
+            popovertargetaction="toggle"
+            aria-controls="site-menu"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" />
+            </svg>
+            <span>Menu</span>
+          </button>
+
+          <ul id="site-menu" class="site-menu" popover="auto">
+            <li><a href="../#giai-phap">Giải pháp</a></li>
+            <li><a href="../#nen-tang">OpenStack &amp; Proxmox</a></li>
+            <li><a href="../#quy-mo">Cụm cỡ vừa</a></li>
+            <li><a href="../#so-sanh">So sánh</a></li>
+            <li><a href="./" aria-current="page">Benchmark</a></li>
+            <li><a href="../#hoi-dap">Hỏi đáp</a></li>
+            <li>
+              <a class="nav-cta" href="../#lien-he">Đăng ký POC &rarr;</a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- HERO -->
+      <section class="hero bench-hero">
+        <div class="container hero-inner">
+          <div class="eyebrow">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>Báo cáo kiểm thử trên phần cứng thật &middot; Cụm 3&ndash;4 máy chủ NVMe</span>
+          </div>
+
+          <h1>
+            Hiệu năng thực chiến:<br />
+            <span class="accent-highlight">Đo trực tiếp trên cụm máy chủ &amp; máy ảo thật.</span>
+          </h1>
+
+          <p class="hero-lead">
+            Mọi con số dưới đây đều được đo thực tế trên <strong>cụm 3&ndash;4 máy chủ NVMe tiêu chuẩn (nhân bản an toàn 3 bản sao)</strong> — bao gồm tốc độ bên trong máy ảo OpenStack/KVM chạy <strong>PostgreSQL 16 &amp; MySQL</strong>, so sánh <strong>mạng Ethernet thường vs RDMA</strong>, và thử nghiệm <strong>ngắt ổ liên tục 72 giờ</strong>.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="../#lien-he">
+              Đăng ký tự đo POC trên phần cứng của bạn
+            </a>
+            <a class="btn btn-secondary" href="#vm-database">
+              Xem kết quả Database trong máy ảo
+            </a>
+          </div>
+        </div>
+
+        <div class="container">
+          <div class="kpi-grid">
+            <article class="kpi-card">
+              <div class="kpi-value accent">394.390 IOPS</div>
+              <div class="kpi-label">Đọc ngẫu nhiên 4K toàn cụm</div>
+              <div class="kpi-sub">Chỉ trên 4 máy chủ / 8 ổ NVMe &middot; Độ trễ P50 chỉ 63 &micro;s (0,063 ms).</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-value sky">21.451 TPS</div>
+              <div class="kpi-label">PostgreSQL 16 ACID trong máy ảo</div>
+              <div class="kpi-sub">&gt;107.000 truy vấn SQL/giây, bật đồng bộ 3 bản sao an toàn tuyệt đối.</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-value accent">97 &micro;s / 25 &micro;s</div>
+              <div class="kpi-label">Độ trễ đọc đơn luồng (Q1T1)</div>
+              <div class="kpi-sub">97 &micro;s ngay trên Ethernet thường (QUIC) và 25 &micro;s khi bật RDMA.</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-value emerald">0 lỗi / 72 giờ</div>
+              <div class="kpi-label">2.355+ chu kỳ giả lập sự cố</div>
+              <div class="kpi-sub">Ngắt ổ &amp; chia tách mạng liên tục khi đang ghi tải nặng &rarr; 0% mất dữ liệu.</div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 1: HARDWARE ENVIRONMENT -->
+      <section class="section">
+        <div class="container">
+          <div class="section-head">
+            <p class="section-kicker">Minh bạch điều kiện đo</p>
+            <h2>Cấu hình phần cứng dùng để đo đạc (Không dùng số liệu mô phỏng).</h2>
+            <p>
+              Toàn bộ kết quả trên trang này đến từ cụm máy chủ cỡ vừa tương đương cấu hình thực tế của các đội Cloud OpenStack, Proxmox và doanh nghiệp tại Việt Nam.
+            </p>
+          </div>
+
+          <div class="env-card">
+            <div class="env-grid">
+              <div class="env-item">
+                <div class="env-label">Quy mô cụm lưu trữ</div>
+                <div class="env-value">3 đến 4 máy chủ vật lý x86 (6&ndash;8 ổ NVMe) &mdash; đúng cỡ cụm vừa &amp; tăng trưởng</div>
+              </div>
+              <div class="env-item">
+                <div class="env-label">Ổ cứng NVMe</div>
+                <div class="env-value">Dell ISE PS1010 RI 15,36 TB NVMe Enterprise (có tụ chống mất điện PLP)</div>
+              </div>
+              <div class="env-item">
+                <div class="env-label">Mạng kết nối</div>
+                <div class="env-value">Mạng Public 25GbE + Mạng Replication Cluster (so sánh cả Ethernet QUIC &amp; RDMA RoCEv2)</div>
+              </div>
+              <div class="env-item">
+                <div class="env-label">Chính sách an toàn dữ liệu</div>
+                <div class="env-value">Nhân bản 3 bản sao (RF=3, tối thiểu 2 bản xác nhận) &amp; Erasure Coding 4+2</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: REAL-WORLD VM & DATABASE BENCHMARKS -->
+      <section id="vm-database" class="section section-alt section-deferred">
+        <div class="container">
+          <div class="section-head">
+            <p class="section-kicker">Quan trọng nhất với OpenStack &amp; Proxmox</p>
+            <h2>Hiệu năng thực tế bên trong Máy Ảo KVM (PostgreSQL 16 &amp; MySQL).</h2>
+            <p>
+              Thay vì chỉ đo tốc độ đĩa thô, chúng tôi tách riêng 1 máy chủ Compute (không chứa ổ lưu trữ) chạy máy ảo KVM 8 vCPU kết nối qua mạng 25GbE tới cụm 3 máy chủ lưu trữ (lưu 3 bản sao), định dạng <code>ext4</code> và chạy trực tiếp cơ sở dữ liệu thật.
+            </p>
+          </div>
+
+          <div class="metric-band">
+            <div class="metric-tile">
+              <div class="m-tag">Máy ảo KVM đơn lẻ (4K Đọc)</div>
+              <div class="m-val">234.569 IOPS</div>
+              <div class="m-desc">Giữ tới <strong>96,7%</strong> hiệu năng máy vật lý — độ trễ ảo hóa chỉ cộng thêm ~20&ndash;35 &micro;s.</div>
+            </div>
+            <div class="metric-tile">
+              <div class="m-tag">PostgreSQL 16 (Đọc Point-Select)</div>
+              <div class="m-val">457.884 QPS</div>
+              <div class="m-desc">Gần nửa triệu truy vấn/giây ngay trong máy ảo với độ trễ trung bình <strong>0,035 ms</strong>.</div>
+            </div>
+            <div class="metric-tile">
+              <div class="m-tag">MySQL InnoDB 16K (60/40 hỗn hợp)</div>
+              <div class="m-val">76.654 IOPS</div>
+              <div class="m-desc">Băng thông <strong>1.255 MB/s</strong> với độ trễ trung bình chỉ <strong>0,21 ms</strong> (P95 0,36 ms).</div>
+            </div>
+            <div class="metric-tile">
+              <div class="m-tag">Ghi 8K PostgreSQL trong VM</div>
+              <div class="m-val">143.418 IOPS</div>
+              <div class="m-desc">Đạt <strong>1,12 GB/s</strong> ghi đồng bộ 3 bản sao trên 1 máy ảo (4 IOThread).</div>
+            </div>
+          </div>
+
+          <div tabindex="0" role="region" aria-labelledby="vm-db-caption" class="table-wrapper">
+            <table class="bench-table table-vm-db">
+              <caption id="vm-db-caption">
+                Kết quả đo ứng dụng Cơ sở dữ liệu thực tế bên trong Máy Ảo KVM (ext4, lưu 3 bản sao RF=3 qua mạng 25GbE)
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Bài kiểm thử trong Máy Ảo</th>
+                  <th scope="col">Cấu hình / Chế độ</th>
+                  <th scope="col">Tốc độ đạt được</th>
+                  <th scope="col">Độ trễ trung bình</th>
+                  <th scope="col">Ý nghĩa thực tế</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="row-highlight">
+                  <th scope="row">PostgreSQL 16 &mdash; Đọc/Ghi ACID (16 kết nối)</th>
+                  <td><code>pgbench</code> TPC-B &middot; <code>synchronous_commit=on</code></td>
+                  <td class="num-accent">16.599 TPS<span class="sub-note">82.997 lệnh SQL/giây</span></td>
+                  <td class="num">0,964 ms</td>
+                  <td>Giao dịch ngân hàng/đơn hàng an toàn tuyệt đối 3 bản sao vẫn dưới 1 ms.</td>
+                </tr>
+                <tr class="row-highlight">
+                  <th scope="row">PostgreSQL 16 &mdash; Đọc/Ghi ACID (32 kết nối)</th>
+                  <td><code>pgbench</code> TPC-B &middot; <code>synchronous_commit=on</code></td>
+                  <td class="num-accent">21.451 TPS<span class="sub-note">107.257 lệnh SQL/giây</span></td>
+                  <td class="num">1,492 ms</td>
+                  <td>Chịu tải giao dịch cao đồng thời không bị nghẽn cổ chai ổ đĩa.</td>
+                </tr>
+                <tr>
+                  <th scope="row">PostgreSQL 16 &mdash; Đọc/Ghi Group Commit</th>
+                  <td>32 kết nối &middot; <code>synchronous_commit=off</code></td>
+                  <td class="num">38.328 TPS<span class="sub-note">191.640 lệnh SQL/giây</span></td>
+                  <td class="num">0,835 ms</td>
+                  <td>Tối ưu cho hệ thống ghi log, phân tích và ứng dụng web tải cực lớn.</td>
+                </tr>
+                <tr>
+                  <th scope="row">PostgreSQL 16 &mdash; Nạp dữ liệu &amp; tạo Index</th>
+                  <td>2.000.000 tài khoản (scale=20)</td>
+                  <td class="num-emerald">1.052.631 dòng/s</td>
+                  <td class="num">Xong trong 1,90 s</td>
+                  <td>Khôi phục backup, import dữ liệu và tạo chỉ mục nhanh vượt trội.</td>
+                </tr>
+                <tr>
+                  <th scope="row">MySQL / InnoDB 16K &mdash; Hỗn hợp 60% Đọc / 40% Ghi</th>
+                  <td>Sysbench FileIO &middot; 16 luồng &middot; <code>O_DIRECT</code></td>
+                  <td class="num-accent">76.654 IOPS<span class="sub-note">1.255,9 MB/s</span></td>
+                  <td class="num">0,21 ms<span class="sub-note">P95: 0,36 ms</span></td>
+                  <td>Phản ánh sát nhất hệ thống web, thương mại điện tử, ERP chạy MySQL/MariaDB.</td>
+                </tr>
+                <tr>
+                  <th scope="row">MySQL / InnoDB 16K &mdash; Ghi ngẫu nhiên + fsync</th>
+                  <td>Sysbench <code>rndwr</code> &middot; <code>fsync_freq=100</code></td>
+                  <td class="num">50.688 ops/s<span class="sub-note">715,5 MB/s (RF=3)</span></td>
+                  <td class="num">0,32 ms<span class="sub-note">P95: 0,53 ms</span></td>
+                  <td>Tốc độ xả dữ liệu đĩa (checkpoint) ổn định, không gây đứng trang web.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 style="margin: 2.25rem 0 0.9rem; font-size: 1.15rem; color: var(--text-primary);">
+            Kiểm chứng thao tác vận hành Cloud &amp; Máy ảo trực tiếp (Zero Downtime)
+          </h3>
+
+          <div tabindex="0" role="region" aria-labelledby="ops-caption" class="table-wrapper">
+            <table class="bench-table table-ops">
+              <caption id="ops-caption">
+                Đo thời gian phản hồi các tác vụ quản trị Cloud thực tế trên máy chủ Compute chạy KVM/OpenStack
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Kịch bản vận hành Cloud</th>
+                  <th scope="col">Thao tác trên VM đang chạy</th>
+                  <th scope="col">Thời gian / Kết quả đo</th>
+                  <th scope="col">Trạng thái kiểm chứng</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Tạo máy ảo mới từ Template (Glance Fast-Clone)</th>
+                  <td>Nhân bản ổ hệ điều hành không sao chép dữ liệu trùng</td>
+                  <td class="num-accent">3,2 ms</td>
+                  <td><span class="badge-good">Đạt 100%</span> Cấp phát VPS gần như tức thì.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Tăng dung lượng ổ đĩa nóng (Online Resize)</th>
+                  <td>Mở rộng ổ từ 4 GB lên 8 GB không cần tắt máy ảo</td>
+                  <td class="num-accent">3,5 &ndash; 11 ms</td>
+                  <td><span class="badge-good">Đạt 100%</span> Hệ điều hành nhận dung lượng ngay, 0 downtime.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Gắn / tháo thêm ổ đĩa nóng (Hotplug / Unplug)</th>
+                  <td>Gắn và tháo ổ dữ liệu thứ 2 khi máy ảo đang hoạt động</td>
+                  <td class="num">107 &ndash; 162 ms</td>
+                  <td><span class="badge-good">Đạt 100%</span> Tự động cấp và thu hồi khóa bảo vệ ổ đĩa.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Giới hạn tốc độ theo gói VPS (Per-Volume QoS)</th>
+                  <td>Áp trần 3.000 IOPS khi VM đang đọc 108.828 IOPS</td>
+                  <td class="num">Độ chính xác 99,97%</td>
+                  <td><span class="badge-good">Đạt 100%</span> Chống tuyệt đối 1 VPS chiếm tài nguyên cụm.</td>
+                </tr>
+                <tr class="row-highlight">
+                  <th scope="row">Ngắt đột ngột 1 ổ lưu trữ đang ghi tải nặng</th>
+                  <td>Tắt đột ngột 1 OSD khi VM đang ghi 8K ở mức 61.800 IOPS</td>
+                  <td class="num-emerald">0 lỗi I/O trong VM</td>
+                  <td><span class="badge-good">Đạt 100%</span> Tự chuyển sang bản sao còn lại, ghi trọn vẹn 2.788 MiB.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: ETHERNET (QUIC) VS RDMA FOR MID-SIZE CLUSTERS -->
+      <section id="mang-ethernet-rdma" class="section section-deferred">
+        <div class="container">
+          <div class="section-head">
+            <p class="section-kicker">Quan trọng cho đội dựng cụm cỡ vừa</p>
+            <h2>Chạy trên mạng Ethernet thường (10/25GbE) nhanh đến đâu?</h2>
+            <p>
+              Nhiều đội ngũ lo lắng phải đầu tư switch RDMA 100GbE đắt tiền ngay từ đầu. Bảng đo đối chiếu dưới đây trên cùng 1 cụm máy chủ cho thấy <strong>mạng Ethernet tiêu chuẩn (qua QUIC mã hóa) đã cực nhanh</strong>, và bạn có thể nâng lên RDMA bất cứ khi nào cần.
+            </p>
+          </div>
+
+          <div tabindex="0" role="region" aria-labelledby="transport-caption" class="table-wrapper">
+            <table class="bench-table table-transport">
+              <caption id="transport-caption">
+                So sánh hiệu năng thực tế giữa Mạng Ethernet tiêu chuẩn (QUIC mTLS) và Mạng RDMA RoCEv2
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Bài đo hiệu năng</th>
+                  <th scope="col">Ethernet thường (QUIC mTLS)</th>
+                  <th scope="col">Mạng RDMA RoCEv2</th>
+                  <th scope="col">Nhận xét cho cụm cỡ vừa</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Đọc ngẫu nhiên 4K đơn luồng (Q1T1)</th>
+                  <td class="num">9.002 IOPS<span class="sub-note">P50: 97 &micro;s &middot; P99: 480 &micro;s</span></td>
+                  <td class="num-accent">21.861 IOPS<span class="sub-note">P50: 25 &micro;s &middot; P99: 155 &micro;s</span></td>
+                  <td>Ngay trên Ethernet thường đã dưới 0,1 ms (nhanh gấp 4&ndash;8 lần Ceph thông thường). Bật RDMA tăng tốc thêm 2,43 lần.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Ghi đồng bộ 3 bản sao 4K đơn luồng (Q1T1)</th>
+                  <td class="num">5.741 IOPS<span class="sub-note">P50: 156 &micro;s &middot; P99: 654 &micro;s</span></td>
+                  <td class="num-accent">4.667 IOPS<span class="sub-note">P50: 199 &micro;s &middot; P99: 389 &micro;s</span></td>
+                  <td>Cả hai chế độ đều dưới 0,2 ms P50; RDMA giúp độ trễ đuôi P99 ổn định hơn 40%.</td>
+                </tr>
+                <tr class="row-highlight">
+                  <th scope="row">Tổng sức tải toàn cụm (4 máy chủ / 8 ổ NVMe)</th>
+                  <td class="num">302.100 IOPS đọc<span class="sub-note">P50: 197 &micro;s &middot; P99: 440 &micro;s</span></td>
+                  <td class="num-accent">394.390 &ndash; 400.500 IOPS<span class="sub-note">P50: 60&ndash;63 &micro;s &middot; P99: 205&ndash;330 &micro;s</span></td>
+                  <td>Ethernet thường vẫn dễ dàng vượt mốc 300.000 IOPS &mdash; dư sức gánh hàng trăm máy ảo VPS &amp; Proxmox.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="takeaway-banner">
+            <strong>Lời khuyên đầu tư cho cụm 3&ndash;8 server tại Việt Nam:</strong> Bạn có thể triển khai RustStor ngay hôm nay trên hạ tầng switch 10GbE / 25GbE có sẵn để tối ưu ngân sách ban đầu. Mọi kết nối đều tự động mã hóa an toàn (mTLS). Khi lưu lượng Cloud tăng mạnh, chỉ cần gắn thêm card/switch hỗ trợ RoCEv2 để chuyển sang RDMA mà không phải cài lại cụm.
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 4: CLUSTER SATURATION, COMPRESSION & ERASURE CODING -->
+      <section id="toan-cum" class="section section-alt section-deferred">
+        <div class="container">
+          <div class="section-head">
+            <p class="section-kicker">Sức tải cụm &amp; tối ưu dung lượng</p>
+            <h2>Thông lượng toàn cụm, Nén dữ liệu trực tiếp &amp; Erasure Coding (4+2).</h2>
+            <p>
+              Kiểm chứng hiệu năng ở cả 3 chế độ phổ biến: lưu 3 bản sao tốc độ tối đa, bật nén LZ4/Zstd tiết kiệm đĩa, và bật Erasure Coding (4+2) giúp giảm 50% chi phí dung lượng vật lý.
+            </p>
+          </div>
+
+          <div tabindex="0" role="region" aria-labelledby="cluster-caption" class="table-wrapper">
+            <table class="bench-table table-cluster">
+              <caption id="cluster-caption">
+                Tổng hợp tốc độ toàn cụm trên 3&ndash;4 máy chủ NVMe (Đo thực tế trên hệ thống đang chạy)
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Kịch bản tải &amp; Chế độ bảo vệ</th>
+                  <th scope="col">Cụm thử nghiệm</th>
+                  <th scope="col">IOPS / Băng thông</th>
+                  <th scope="col">Độ trễ P50</th>
+                  <th scope="col">Độ trễ P99</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="row-highlight">
+                  <th scope="row">Đọc ngẫu nhiên 4K (RF=3)</th>
+                  <td>4 Node / 8 ổ NVMe</td>
+                  <td class="num-accent">394.390 IOPS<span class="sub-note">1,50 GB/s</span></td>
+                  <td class="num">63 &micro;s</td>
+                  <td class="num">205 &micro;s</td>
+                </tr>
+                <tr>
+                  <th scope="row">Đọc ngẫu nhiên 4K (RF=3)</th>
+                  <td>3 Node / 6 ổ NVMe</td>
+                  <td class="num">326.461 IOPS<span class="sub-note">1,25 GB/s</span></td>
+                  <td class="num">45 &micro;s</td>
+                  <td class="num-emerald">66 &micro;s</td>
+                </tr>
+                <tr class="row-highlight">
+                  <th scope="row">Ghi tuần tự 4K (RF=3, an toàn 3 bản sao)</th>
+                  <td>4 Node / 8 ổ NVMe</td>
+                  <td class="num-accent">182.277 IOPS<span class="sub-note">2,14 GB/s lưu lượng thực</span></td>
+                  <td class="num">177 &micro;s</td>
+                  <td class="num">1,38 ms</td>
+                </tr>
+                <tr>
+                  <th scope="row">Ghi ngẫu nhiên 4K (RF=3, an toàn 3 bản sao)</th>
+                  <td>3 Node / 6 ổ NVMe</td>
+                  <td class="num">95.657 IOPS<span class="sub-note">374 MB/s logic</span></td>
+                  <td class="num">176 &micro;s</td>
+                  <td class="num">338 &micro;s</td>
+                </tr>
+                <tr>
+                  <th scope="row">Băng thông Ghi lớn 1 MB (RF=3)</th>
+                  <td>4 Node / 8 ổ NVMe</td>
+                  <td class="num-accent">5,29 GB/s logic<span class="sub-note">16,24 GB/s lưu lượng vật lý 3 bản</span></td>
+                  <td class="num">3,67 ms</td>
+                  <td class="num">23,8 ms</td>
+                </tr>
+                <tr>
+                  <th scope="row">Băng thông Đọc lớn 64K / 1 MB</th>
+                  <td>4 Node / 8 ổ NVMe</td>
+                  <td class="num">6,58 GB/s (64K)<span class="sub-note">5,73 GB/s (1 MB)</span></td>
+                  <td class="num">191 &micro;s</td>
+                  <td class="num">428 &micro;s</td>
+                </tr>
+                <tr class="row-highlight">
+                  <th scope="row">Bật Nén trực tiếp LZ4 (4K Đọc / 64K Đọc)</th>
+                  <td>3 Node / 6 ổ NVMe</td>
+                  <td class="num-emerald">326.438 IOPS (4K)<span class="sub-note">6,77 GB/s (64K)</span></td>
+                  <td class="num">42 &micro;s</td>
+                  <td class="num">74 &micro;s</td>
+                </tr>
+                <tr>
+                  <th scope="row">Erasure Coding RS(4+2) &mdash; Tiết kiệm 50% ổ cứng</th>
+                  <td>4 Node / 8 ổ NVMe (Hệ số 1,5&times;)</td>
+                  <td class="num-emerald">2,69 GB/s đọc 64K<span class="sub-note">Ghi 16K&ndash;64K chỉ 560&ndash;635 &micro;s</span></td>
+                  <td class="num">353 &micro;s</td>
+                  <td class="num">667 &micro;s</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="proof-grid">
+            <div class="proof-panel">
+              <h3>Bật nén dữ liệu LZ4 có làm chậm hệ thống không?</h3>
+              <p style="margin: 0 0 1rem; font-size: 0.92rem; color: var(--text-secondary);">
+                RustStor nén theo từng phân đoạn nhỏ 64 KB thay vì nén nguyên khối lớn 4 MB, nên khi máy ảo hoặc Database đọc 4 KB nhỏ lẻ không phải giải nén thừa &mdash; tốc độ đọc 4K giữ nguyên gần <strong>100%</strong> (326.438 so với 326.461 IOPS) và tốc độ đọc 64K thậm chí đạt tới <strong>6,77 GB/s</strong>.
+              </p>
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span>Đọc 4K không nén (RF=3)</span>
+                  <code>326.461 IOPS</code>
+                </div>
+                <div class="bar-track"><div class="bar-fill sky" style="width: 100%"></div></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span>Đọc 4K bật nén trực tiếp LZ4 (RF=3)</span>
+                  <code>326.438 IOPS</code>
+                </div>
+                <div class="bar-track"><div class="bar-fill emerald" style="width: 99.9%"></div></div>
+              </div>
+            </div>
+
+            <div class="proof-panel">
+              <h3>Kiểm định độ ổn định 72 giờ &amp; Kiểm soát RAM</h3>
+              <ul class="check-list" style="margin-block-start: 0">
+                <li>
+                  <span class="check-icon" aria-hidden="true">&#10003;</span>
+                  <span><strong>15/15 bài kiểm định Production:</strong> Đạt trọn vẹn toàn bộ bài kiểm tra chịu lỗi đa tầng và phục hồi dữ liệu.</span>
+                </li>
+                <li>
+                  <span class="check-icon" aria-hidden="true">&#10003;</span>
+                  <span><strong>2.355+ chu kỳ sự cố liên tục (72 giờ):</strong> 0 lỗi sai lệch dữ liệu, 0 sự cố sập tiến trình, thời gian đồng bộ lại trung vị chỉ <strong>5 giây</strong>.</span>
+                </li>
+                <li>
+                  <span class="check-icon" aria-hidden="true">&#10003;</span>
+                  <span><strong>RAM giữ phẳng tuyệt đối:</strong> Chỉ từ <strong>1,35 &ndash; 2,30 GB / ổ NVMe</strong> qua hơn 27.116 mẫu đo liên tục &mdash; lý tưởng cho cụm chạy gộp HCI.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="report-links" aria-label="Báo cáo đo đạc gốc trên GitHub">
+            <a class="report-pill" href="https://github.com/ruststor/ruststor/blob/main/docs/benchmarks/01-cluster-saturation-and-data-services.md" target="_blank" rel="noopener noreferrer">
+              Báo cáo gốc: Thông lượng toàn cụm &amp; EC/LZ4 &rarr;
+            </a>
+            <a class="report-pill" href="https://github.com/ruststor/ruststor/blob/main/docs/benchmarks/06-qemu-vm-and-database-workloads.md" target="_blank" rel="noopener noreferrer">
+              Báo cáo gốc: Máy ảo KVM, PostgreSQL 16 &amp; MySQL &rarr;
+            </a>
+            <a class="report-pill" href="https://github.com/ruststor/ruststor/blob/main/docs/benchmarks/02-rdma-vs-quic-latency.md" target="_blank" rel="noopener noreferrer">
+              Báo cáo gốc: So sánh Ethernet (QUIC) vs RDMA &rarr;
+            </a>
+            <a class="report-pill" href="https://github.com/ruststor/ruststor/blob/main/docs/qualification/01-production-qualification-and-soak.md" target="_blank" rel="noopener noreferrer">
+              Báo cáo gốc: Kiểm định 72 giờ chịu lỗi &rarr;
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- CTA -->
+      <section class="section section-deferred">
+        <div class="container">
+          <div class="cta-box">
+            <div class="cta-copy">
+              <h2>Muốn kiểm chứng con số này ngay trên server của bạn?</h2>
+              <p>
+                Chúng tôi hỗ trợ cài đặt gói dùng thử POC miễn phí trực tiếp trên cụm 3+ máy chủ OpenStack hoặc Proxmox của doanh nghiệp bạn — tự chạy <code>fio</code>, <code>pgbench</code> và rút thử ổ cứng để đánh giá thực tế.
+              </p>
+              <div class="cta-checklist">
+                <span>&#10003; Kèm sẵn kịch bản đo FIO &amp; Database</span>
+                <span>&#10003; Kèm 6 bảng theo dõi Grafana</span>
+                <span>&#10003; Hỗ trợ trực tiếp từ kỹ sư</span>
+              </div>
+            </div>
+
+            <div class="cta-actions">
+              <a
+                class="btn btn-primary"
+                href="mailto:contact@ruststor.com?subject=Dang%20ky%20POC%20%26%20Benchmark%20RustStor%20tren%20phan%20cung%20thuc%20te"
+              >
+                Đăng ký POC: contact@ruststor.com
+              </a>
+              <a class="btn btn-secondary" href="../">
+                &larr; Quay lại trang Giải pháp
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-inner">
+          <div>
+            <strong style="color: var(--text-primary)">RustStor</strong> &mdash; Giải pháp lưu trữ NVMe hiệu năng cao cho doanh nghiệp.<br />
+            Bản quyền &copy; 2026 HoanNV (RustStor). Bảo lưu mọi quyền.
+          </div>
+          <div class="footer-links">
+            <a href="../">Giải pháp doanh nghiệp</a>
+            <a href="../../" lang="en" hreflang="en">English (Technical &amp; Docs)</a>
+            <a href="../../blog/">Blog kỹ thuật</a>
+            <a href="https://github.com/ruststor/ruststor" target="_blank" rel="noopener noreferrer">Báo cáo gốc trên GitHub</a>
+            <a href="mailto:contact@ruststor.com">contact@ruststor.com</a>
+          </div>
+        </div>
+        <p class="trademark-note">
+          Toàn bộ thông số benchmark phản ánh kết quả đo thực tế trên hệ thống vật lý được ghi nhận công khai trong kho tài liệu chính thức của RustStor.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

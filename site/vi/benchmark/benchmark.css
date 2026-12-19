@@ -1,0 +1,341 @@
+/* ==========================================================================
+   RustStor Vietnam Benchmark Page (/vi/benchmark/) — Light Theme Extensions
+   Extends ../styles.css with benchmark tables, environment specs & highlights
+   ========================================================================== */
+
+.site-menu a[aria-current="page"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+
+.bench-hero {
+  padding-block: clamp(2.75rem, 5.5vw, 4.5rem) clamp(2.5rem, 4.5vw, 3.75rem);
+}
+
+.bench-hero h1 {
+  font-size: clamp(2rem, 4.2vw, 3.2rem);
+}
+
+/* Environment Summary Strip */
+.env-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 1.4rem 1.6rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.env-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 1rem 1.5rem;
+  margin-block-start: 1rem;
+}
+
+.env-item {
+  border-inline-start: 3px solid var(--accent-border);
+  padding-inline-start: 0.85rem;
+}
+
+.env-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-block-end: 0.2rem;
+}
+
+.env-value {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.45;
+}
+
+/* Generic Responsive Benchmark Data Tables (modern-web-guidance: responsive-table) */
+.bench-table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
+  text-align: start;
+}
+
+.bench-table caption {
+  text-align: start;
+  padding: 0.95rem 1.25rem;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.bench-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+.bench-table thead th {
+  padding: 0.85rem 1rem;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-weight: 700;
+  font-size: 0.84rem;
+  border-block-end: 1px solid var(--border-strong);
+  white-space: nowrap;
+}
+
+.bench-table tbody th,
+.bench-table tbody td {
+  padding: 0.85rem 1rem;
+  border-block-end: 1px solid var(--border-subtle);
+  vertical-align: top;
+  line-height: 1.48;
+}
+
+.bench-table tbody tr:last-child th,
+.bench-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+.bench-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.bench-table tbody td {
+  color: var(--text-secondary);
+}
+
+.bench-table .num {
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.bench-table .num-accent {
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.bench-table .num-emerald {
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--emerald);
+  white-space: nowrap;
+}
+
+.bench-table .sub-note {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: normal;
+  margin-block-start: 0.15rem;
+}
+
+.bench-table .row-highlight th,
+.bench-table .row-highlight td {
+  background: #fffbf7;
+}
+
+/* Column label maps per table for @container stacked cards */
+.table-vm-db {
+  --c2: "Cấu hình / Chế độ";
+  --c3: "Tốc độ đạt được";
+  --c4: "Độ trễ trung bình";
+  --c5: "Ý nghĩa thực tế";
+}
+
+.table-cluster {
+  --c2: "Cụm thử nghiệm";
+  --c3: "IOPS / Băng thông";
+  --c4: "Độ trễ P50";
+  --c5: "Độ trễ P99";
+}
+
+.table-transport {
+  --c2: "Ethernet thường (QUIC mTLS)";
+  --c3: "Mạng RDMA RoCEv2";
+  --c4: "Nhận xét cho cụm cỡ vừa";
+}
+
+.table-ops {
+  --c2: "Thao tác trên VM đang chạy";
+  --c3: "Thời gian / Kết quả đo";
+  --c4: "Trạng thái kiểm chứng";
+}
+
+@container (width < 680px) {
+  .bench-table,
+  .bench-table thead,
+  .bench-table tbody,
+  .bench-table tr,
+  .bench-table th,
+  .bench-table td {
+    display: block;
+  }
+
+  .bench-table thead {
+    display: none;
+  }
+
+  .bench-table tbody {
+    display: grid;
+    gap: 0.85rem;
+    padding: 0.85rem;
+    background: var(--bg-subtle);
+  }
+
+  .bench-table tbody tr {
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    overflow: hidden;
+  }
+
+  .bench-table tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: var(--bg-subtle);
+    border-block-end: 1px solid var(--border-strong);
+  }
+
+  .bench-table tbody td {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .bench-table tbody td::before {
+    font-family: var(--font-sans);
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
+
+  .bench-table tbody td:nth-child(2)::before {
+    content: var(--c2);
+  }
+  .bench-table tbody td:nth-child(3)::before {
+    content: var(--c3);
+  }
+  .bench-table tbody td:nth-child(4)::before {
+    content: var(--c4);
+  }
+  .bench-table tbody td:nth-child(5)::before {
+    content: var(--c5);
+  }
+}
+
+/* Metric Highlight Boxes */
+.metric-band {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 1rem;
+  margin-block: 1.5rem 2rem;
+}
+
+.metric-tile {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 1.2rem 1.35rem;
+  box-shadow: var(--shadow-xs);
+}
+
+.metric-tile .m-tag {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--sky);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.metric-tile .m-val {
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0.25rem 0 0.2rem;
+  letter-spacing: -0.02em;
+}
+
+.metric-tile .m-desc {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+/* Source Reports Pills */
+.report-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-block-start: 1.25rem;
+}
+
+.report-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.48rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.report-pill:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.takeaway-banner {
+  margin-block-start: 1.4rem;
+  padding: 1.2rem 1.45rem;
+  border-radius: var(--radius-md);
+  background: var(--emerald-soft);
+  border: 1px solid var(--emerald-border);
+  color: #064e3b;
+  font-size: 0.94rem;
+}
+
+.takeaway-banner strong {
+  color: #022c22;
+}
+
+@media (forced-colors: active) {
+  .env-card,
+  .metric-tile,
+  .report-pill,
+  .takeaway-banner {
+    border: 1px solid CanvasText;
+  }
+
+  .site-menu a[aria-current="page"] {
+    outline: 2px solid Highlight;
+  }
+}
