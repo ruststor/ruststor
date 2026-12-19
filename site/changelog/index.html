@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Changelog &amp; Release History — RustStor</title>
+    <meta
+      name="description"
+      content="Complete release history of RustStor distributed NVMe block storage from the initial commit (December 12, 2025) through v0.1, v0.2, v0.3, v1.0 GA, production qualification, and v1.12.0."
+    />
+    <link rel="canonical" href="https://ruststor.com/changelog/" />
+    <meta property="og:site_name" content="RustStor" />
+    <meta property="og:url" content="https://ruststor.com/changelog/" />
+    <meta property="og:title" content="Changelog &amp; Release History — RustStor" />
+    <meta
+      property="og:description"
+      content="From the initial io_uring NVMe commit on Dec 12, 2025 to v1.12.0: RDMA RoCEv2, RSDISK01, OpenRaft centralized config, and 89.4x faster Erasure Coding."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://ruststor.com/og-image.png?v=2" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://ruststor.com/og-image.png?v=2" />
+    <link rel="icon" type="image/png" sizes="64x64" href="../favicon-64.png?v=2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png?v=2" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="../blog/blog.css" />
+    <link rel="stylesheet" href="changelog.css" />
+    <script type="module" src="../app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand-cluster">
+          <a class="site-logo" href="../" aria-label="RustStor home">
+            <img class="logo-mark" src="../favicon-64.png?v=2" alt="" width="32" height="32" />
+            <span>ruststor</span>
+          </a>
+          <a class="version-pill" href="./" aria-current="page" title="Release history">v1.12.0</a>
+        </div>
+
+        <nav class="site-nav" aria-label="Primary">
+          <button
+            class="menu-button"
+            type="button"
+            popovertarget="site-menu"
+            popovertargetaction="toggle"
+            aria-controls="site-menu"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" />
+            </svg>
+            <span>Menu</span>
+          </button>
+
+          <ul id="site-menu" class="site-menu" popover="auto">
+            <li><a href="../#architecture">Architecture</a></li>
+            <li><a href="../#benchmarks">Benchmarks</a></li>
+            <li><a href="../#cli">CLI</a></li>
+            <li><a href="../#ecosystem">OpenStack &amp; K8s</a></li>
+            <li><a href="../#faq">FAQ</a></li>
+            <li><a href="../blog/">Blog</a></li>
+            <li>
+              <a class="nav-cta" href="https://github.com/ruststor/ruststor" target="_blank" rel="noopener noreferrer">
+                GitHub Docs &rarr;
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <section class="blog-hero">
+        <div class="container">
+          <div class="changelog-shell">
+            <nav class="breadcrumb" aria-label="Breadcrumb">
+              <a href="../">RustStor</a>
+              <span aria-hidden="true">/</span>
+              <span>Changelog</span>
+            </nav>
+            <p class="section-kicker">Release History &middot; Dec 2025 &ndash; Dec 2026</p>
+            <h1 class="article-title">Changelog</h1>
+            <p class="article-subtitle">
+              Major architectural milestones, data-path performance breakthroughs, and production releases&mdash;from
+              the first raw NVMe <code>io_uring</code> commit on <strong>December 12, 2025</strong> to
+              <strong><code>v1.12.0</code></strong>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="article-body">
+        <div class="container">
+          <div class="changelog-shell">
+            <div class="timeline">
+              <!-- v1.9 - v1.12.0 -->
+              <article class="release-entry is-latest" id="v1-12-0">
+                <div class="release-rail">
+                  <span class="release-tag">v1.9.0 &ndash; v1.12.0</span>
+                  <time class="release-date" datetime="2026-12-18">Dec 18, 2026</time>
+                  <span class="release-kind">Latest &middot; EC Performance</span>
+                </div>
+                <div class="release-content">
+                  <h2>High-Speed NVMe Erasure Coding <code>RS(4+2)</code> &amp; 42-Workload DB Matrix</h2>
+                  <p class="release-summary">
+                    Eliminated every avoidable round trip, SIMD setup cost, and redundant NVMe WAL flush on the
+                    crash-consistent Erasure Coding path&mdash;pushing <code>RS(4+2)</code> past 3-way replication on
+                    large random and sequential writes at half the raw NVMe cost.
+                  </p>
+                  <ul class="release-list">
+                    <li><strong>Read &amp; degraded recovery:</strong> Batched single-pass SIMD encoding/decoding and sub-range EC shard reads delivered <strong><code>89.4&times;</code></strong> faster degraded 5/6 reads (<code>9,718 IOPS</code>) and <code>48.7k</code> healthy 4K reads at <code>80 &micro;s</code> P50.</li>
+                    <li><strong>1-RTT WAL-inline write path:</strong> WAL-inline small-shard staging, piggybacked commit persistence (<strong><code>&minus;73.6%</code></strong> fewer NVMe device flushes), <code>128 MiB</code> generation-fenced RMW cache, and dynamic blind overwrites.</li>
+                    <li><strong>Tail latency &amp; steady-state efficiency:</strong> <code>5/6</code> quorum tail cutting on exclusive-lease volumes, O(1) retention tracking (<strong><code>&minus;78.3%</code></strong> commit handler latency), and in-place extent reuse eliminating sustained TRIM storms.</li>
+                    <li><strong>Verified 42-workload DB matrix (<code>err=0</code>):</strong> <code>EC 64K</code> beats <code>RF=3</code> by <strong><code>1.37&times;</code></strong> on 64K random writes (<code>2.7&times;</code> better P99); <code>EC 256K</code> beats <code>RF=3</code> by <strong><code>3.00&times;</code></strong> on 256K sequential writes (<code>1,858 MB/s</code>).</li>
+                  </ul>
+                  <div class="release-links">
+                    <a class="release-link" href="../blog/erasure-coding-rs42-nvme-performance/">
+                      Read EC Performance &amp; 42-DB Matrix &rarr;
+                    </a>
+                  </div>
+                </div>
+              </article>
+
+              <!-- v1.3 - v1.8 -->
+              <article class="release-entry" id="v1-8-0">
+                <div class="release-rail">
+                  <span class="release-tag cyan">v1.3.0 &ndash; v1.8.0</span>
+                  <time class="release-date" datetime="2026-12-18">Dec 17&ndash;18, 2026</time>
+                  <span class="release-kind">Control Plane &amp; Ops</span>
+                </div>
+                <div class="release-content">
+                  <h2>Centralized OpenRaft Configuration Control Plane &amp; Day-2 Operations</h2>
+                  <p class="release-summary">
+                    Consolidated all operational cluster parameters out of scattered node environment variables into a
+                    strongly typed, Raft-replicated configuration store with full auditability and drift protection.
+                  </p>
+                  <ul class="release-list">
+                    <li><strong>Zero manual env overrides:</strong> Unified schema constraints and live cluster-wide configuration across MON, MGR, OSD, and gateway daemons via CLI, REST API, and declarative <code>ClusterSpec</code>.</li>
+                    <li><strong>Audit log, rollback &amp; drift detection:</strong> Immutable Raft config history with single-command rollback, <code>PENDING_RESTART</code> cluster health checks, Prometheus alerts, and Dashboard Config UI.</li>
+                    <li><strong>Security &amp; observability:</strong> Dedicated RBAC separation for configuration management and an enterprise Grafana operations dashboard.</li>
+                  </ul>
+                </div>
+              </article>
+
+              <!-- v1.2.150 -->
+              <article class="release-entry" id="v1-2-150">
+                <div class="release-rail">
+                  <span class="release-tag emerald">v1.2.150</span>
+                  <time class="release-date" datetime="2026-12-17">Dec 17, 2026</time>
+                  <span class="release-kind">Durability &amp; Correctness</span>
+                </div>
+                <div class="release-content">
+                  <h2>Erasure Coding Write-Hole Elimination (Versioned Dual-Slot CoW Shards)</h2>
+                  <p class="release-summary">
+                    Closed the classic distributed RAID/EC write hole across arbitrary single- and multi-node crashes
+                    while preserving transparent backward compatibility with existing EC shards.
+                  </p>
+                  <ul class="release-list">
+                    <li><strong>Atomic two-phase EC commits:</strong> Dual-slot versioned Copy-on-Write shards with monotonic generations, dual CRC32C checksums, quorum enforcement, and deterministic roll-forward / rollback cohort recovery.</li>
+                    <li><strong>Zero torn reads:</strong> Automated chaos verification proving <strong>0% data loss</strong>, <strong>0% torn reads</strong>, and <strong>0% leaked extents</strong> across every crash point.</li>
+                  </ul>
+                </div>
+              </article>
+
+              <!-- v1.2.0 - v1.2.149 -->
+              <article class="release-entry" id="v1-2-149">
+                <div class="release-rail">
+                  <span class="release-tag emerald">v1.2.0 &ndash; v1.2.149</span>
+                  <time class="release-date" datetime="2026-11-11">Oct 29 &ndash; Nov 11, 2026</time>
+                  <span class="release-kind">Production Qualification</span>
+                </div>
+                <div class="release-content">
+                  <h2><code>RSDISK01</code> Raw NVMe Layout, 15/15 Production Gates &amp; 2,355 Chaos Cycles</h2>
+                  <p class="release-summary">
+                    Hardened the bare-metal storage engine through extended multi-day chaos burn-in, real Linux network
+                    namespace split-brain testing, and zero-partition raw NVMe deployment.
+                  </p>
+                  <ul class="release-list">
+                    <li><strong>Zero-partition <code>RSDISK01</code> layout:</strong> Single raw NVMe namespace with bounded <code>io_uring</code> regions (<code>META</code> / <code>WAL</code> / <code>DATA</code>) and single-key whole-disk LUKS2 + Vault KMS encryption.</li>
+                    <li><strong>Production qualification sign-off:</strong> Passed <strong>15/15 Production Gates</strong>, <strong>2,355+ consecutive bare-metal OSD kills</strong> (<code>0%</code> corruption), and <strong>20/20</strong> real kernel <code>netns</code> split-brain fencing tests.</li>
+                    <li><strong>Predictable hot-path caching &amp; ecosystem packaging:</strong> Background scrubber <code>ReadCache</code> bypass (protecting hot DB working sets), RoCEv2 DCQCN tuning bundles, and multi-release OpenStack package builders (2024.2&ndash;2026.2).</li>
+                  </ul>
+                  <div class="release-links">
+                    <a class="release-link" href="../blog/rsdisk01-raw-nvme-io-uring/">Read RSDISK01 Deep Dive &rarr;</a>
+                    <a class="release-link" href="../blog/chaos-soak-and-split-brain-fencing/">Read 2,355 Chaos Cycles &rarr;</a>
+                  </div>
+                </div>
+              </article>
+
+              <!-- v1.0.0 -->
+              <article class="release-entry" id="v1-0-0">
+                <div class="release-rail">
+                  <span class="release-tag">v1.0.0</span>
+                  <time class="release-date" datetime="2026-10-28">Oct 28, 2026</time>
+                  <span class="release-kind">Enterprise GA</span>
+                </div>
+                <div class="release-content">
+                  <h2>RustStor Enterprise 1.0 GA &mdash; 244/244 Feature Matrix Complete</h2>
+                  <p class="release-summary">
+                    First full Enterprise General Availability release unifying lockstep semantic versioning, enterprise
+                    data services, encryption at rest, and cloud hypervisor integrations.
+                  </p>
+                  <ul class="release-list">
+                    <li><strong>Enterprise data services:</strong> <code>RS64</code> 64 KiB sub-block LZ4/Zstd compression (<code>14.0&times;&ndash;20.5&times;</code> faster 4 KiB read/RMW), <code>O(1)</code> lock-free snapshot lineage cache (<code>8.1&times;&ndash;15.2&times;</code> speedup at depth 16), and atomic group snapshots.</li>
+                    <li><strong>Cloud &amp; security stack:</strong> OpenStack Cinder / QEMU / Libvirt / Nova / Glance integration, Kubernetes CSI v1.9, multi-site async DR, zero-trust mTLS + RBAC, and Vault KMS encryption.</li>
+                  </ul>
+                  <div class="release-links">
+                    <a class="release-link" href="../blog/o1-snapshot-lineage-and-rs64/">Read O(1) Snapshots &amp; RS64 &rarr;</a>
+                  </div>
+                </div>
+              </article>
+
+              <!-- v0.3.x -->
+              <article class="release-entry" id="v0-3-x">
+                <div class="release-rail">
+                  <span class="release-tag cyan">v0.3.0 &ndash; v0.3.5</span>
+                  <time class="release-date" datetime="2026-10-11">Oct 10&ndash;11, 2026</time>
+                  <span class="release-kind">Protocols &amp; Self-Healing</span>
+                </div>
+                <div class="release-content">
+                  <h2>NVMe-oF ANA Native Multipathing, Auto-Healing Scrubber &amp; Smart Balancer</h2>
+                  <p class="release-summary">
+                    Introduced fabric-native block gateways, autonomous bit-rot healing, and zero-migration primary
+                    load balancing with automated Linux packaging.
+                  </p>
+                  <ul class="release-list">
+                    <li><strong><code>v0.3.0</code> &ndash; <code>v0.3.1</code>:</strong> NVMe-oF/TCP HA Gateway, <strong>NVMe-oF ANA Native Multipathing</strong> (zero-EIO live gateway failover on active EXT4), VDUSE virtio-blk interface, and inline compression.</li>
+                    <li><strong><code>v0.3.2</code> &ndash; <code>v0.3.5</code>:</strong> Enterprise hardened zero-copy datapath, centralized <strong>Auto-Healing Scrubber</strong>, zero-backfill Primary PG Smart Balancer, and automated <code>.deb</code> / <code>.rpm</code> release packaging.</li>
+                  </ul>
+                </div>
+              </article>
+
+              <!-- v0.2.x -->
+              <article class="release-entry" id="v0-2-x">
+                <div class="release-rail">
+                  <span class="release-tag cyan">v0.2.0 &ndash; v0.2.1</span>
+                  <time class="release-date" datetime="2026-10-08">May 24 &ndash; Oct 8, 2026</time>
+                  <span class="release-kind">RDMA &amp; Tail Latency</span>
+                </div>
+                <div class="release-content">
+                  <h2>Zero-Copy <code>io_uring</code>, 25 &micro;s RDMA RoCEv2 &amp; 50% Tail-Latency Reduction</h2>
+                  <p class="release-summary">
+                    Transformed the data plane for sub-millisecond bare-metal NVMe fabrics with registered buffers,
+                    event-driven RDMA Completion Queues, and rolling-upgrade safety.
+                  </p>
+                  <ul class="release-list">
+                    <li><strong><code>v0.2</code> core arc (May&ndash;Sep 2026):</strong> Zero-panic hardening, <code>io_uring</code> registered fixed buffers, zero-copy replication pipeline, 3-tier event-driven RDMA RoCEv2 CQ (<strong><code>25 &micro;s</code></strong> Q1T1 4K read), and version-gated zero-downtime rolling upgrades.</li>
+                    <li><strong><code>v0.2.1</code> (Oct 8, 2026):</strong> <strong>50% tail-latency reduction</strong>, initial SIMD Reed-Solomon Erasure Coding (<code>RS 2+1</code> / <code>4+2</code> / <code>8+4</code>), OSD-native backup, and rack-aware failure domains.</li>
+                  </ul>
+                  <div class="release-links">
+                    <a class="release-link" href="../blog/tokio-timer-wheel-rdma-25us/">Read 25 &micro;s RDMA CQ Deep Dive &rarr;</a>
+                  </div>
+                </div>
+              </article>
+
+              <!-- v0.1.x -->
+              <article class="release-entry" id="v0-1-x">
+                <div class="release-rail">
+                  <span class="release-tag muted">v0.1.0 &ndash; v0.1.4</span>
+                  <time class="release-date" datetime="2025-12-22">Dec 22, 2025 &ndash; May 17, 2026</time>
+                  <span class="release-kind">Distributed Foundation</span>
+                </div>
+                <div class="release-content">
+                  <h2>First Distributed Cluster: OpenRaft Monitor, QUIC Fabric &amp; Sharded PG Engine</h2>
+                  <p class="release-summary">
+                    Evolved the single-drive raw NVMe engine into a multi-node replicated block storage cluster with
+                    built-in consensus and encrypted networking.
+                  </p>
+                  <ul class="release-list">
+                    <li><strong><code>v0.1.0</code> (Dec 22, 2025):</strong> Built-in OpenRaft Monitor control plane (zero external etcd), encrypted QUIC connection pooling, sharded per-PG worker dispatch, I/O batching, and durable WAL replication.</li>
+                    <li><strong><code>v0.1.1</code> &ndash; <code>v0.1.4</code> (May 2026):</strong> Zero-allocation memory path, log-diff incremental replication, cluster stability hardening, and initial QoS &amp; admin management tooling.</li>
+                  </ul>
+                </div>
+              </article>
+
+              <!-- Genesis / Initial Commit -->
+              <article class="release-entry" id="genesis">
+                <div class="release-rail">
+                  <span class="release-tag muted">Initial Commit</span>
+                  <time class="release-date" datetime="2025-12-12">Dec 12, 2025</time>
+                  <span class="release-kind">Project Inception</span>
+                </div>
+                <div class="release-content">
+                  <h2>Day Zero: Raw NVMe <code>io_uring</code> Engine in 100% Rust</h2>
+                  <p class="release-summary">
+                    First commit laying the bare-metal storage foundation&mdash;bypassing Linux page cache and legacy
+                    filesystems from day one.
+                  </p>
+                  <ul class="release-list">
+                    <li>Initial asynchronous raw NVMe block engine built directly on Linux <code>io_uring</code> and <code>O_DIRECT</code> aligned buffer pools.</li>
+                    <li>NVMe admin controller identification, capability probing, durable raw device flush semantics, and initial standalone block stress &amp; latency benchmark harness.</li>
+                  </ul>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-inner">
+          <div>
+            <strong style="color: var(--text-primary)">RustStor</strong> &mdash; Block Storage. Never Blocked.<br />
+            Copyright &copy; 2026 HoanNV (RustStor). All Rights Reserved.
+          </div>
+          <div class="footer-links">
+            <a href="../">Home</a>
+            <a href="../blog/">Blog</a>
+            <a href="./" aria-current="page">Changelog</a>
+            <a href="https://github.com/ruststor/ruststor" target="_blank" rel="noopener noreferrer">Docs &amp; Benchmarks</a>
+            <a href="mailto:contact@ruststor.com">Contact</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

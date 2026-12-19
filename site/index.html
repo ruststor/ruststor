@@ -39,7 +39,7 @@
         "name": "RustStor",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Linux",
-        "softwareVersion": "1.2.149",
+        "softwareVersion": "1.12.0",
         "url": "https://ruststor.com/",
         "description": "Sub-millisecond distributed NVMe software-defined block storage engineered from scratch in 100% Rust.",
         "sameAs": ["https://github.com/ruststor/ruststor"]
@@ -118,11 +118,13 @@
 
     <header class="site-header">
       <div class="container header-inner">
-        <a class="site-logo" href="#" aria-label="RustStor home">
-          <img class="logo-mark" src="favicon-64.png?v=2" alt="" width="32" height="32" />
-          <span>ruststor</span>
-          <span class="version-pill">v1.2.149</span>
-        </a>
+        <div class="brand-cluster">
+          <a class="site-logo" href="#" aria-label="RustStor home">
+            <img class="logo-mark" src="favicon-64.png?v=2" alt="" width="32" height="32" />
+            <span>ruststor</span>
+          </a>
+          <a class="version-pill" href="changelog/" title="Release history">v1.12.0</a>
+        </div>
 
         <nav class="site-nav" aria-label="Primary">
           <button
@@ -163,7 +165,7 @@
         <div class="container hero-inner">
           <div class="eyebrow">
             <span class="status-dot" aria-hidden="true"></span>
-            <span>RustStor v1.2.149 &middot; 100% Rust &middot; 15/15 Production Gates Passed</span>
+            <span>RustStor v1.12.0 &middot; 100% Rust &middot; 15/15 Production Gates Passed</span>
           </div>
 
           <h1>
@@ -899,6 +901,7 @@ Host: node-4       | 288 PGs (96  Primaries)</pre>
           </div>
           <div class="footer-links">
             <a href="blog/">Blog</a>
+            <a href="changelog/">Changelog</a>
             <a href="https://github.com/ruststor" target="_blank" rel="noopener noreferrer">GitHub Org</a>
             <a href="https://github.com/ruststor/cinder-driver" target="_blank" rel="noopener noreferrer">Cinder Driver</a>
             <a href="https://github.com/ruststor/kvm-integration" target="_blank" rel="noopener noreferrer">KVM Integration</a>

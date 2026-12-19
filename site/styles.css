@@ -156,6 +156,12 @@ a {
   white-space: nowrap;
 }
 
+.brand-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
 .site-logo {
   display: inline-flex;
   align-items: center;
@@ -182,6 +188,12 @@ a {
   border: 1px solid rgba(249, 115, 22, 0.35);
   padding: 0.15rem 0.5rem;
   border-radius: 999px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+a.version-pill:hover {
+  border-color: var(--accent-bright);
+  background: rgba(249, 115, 22, 0.22);
 }
 
 .site-nav {

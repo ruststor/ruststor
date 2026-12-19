@@ -1,0 +1,176 @@
+/* ==========================================================================
+   RustStor Changelog — Release Timeline Layout
+   Inherits color tokens, typography & navbar rules from ../styles.css & ../blog/blog.css
+   ========================================================================== */
+
+.changelog-shell {
+  max-inline-size: 60rem;
+  margin-inline: auto;
+}
+
+.timeline {
+  position: relative;
+  display: grid;
+  gap: 1.5rem;
+}
+
+.release-entry {
+  display: grid;
+  grid-template-columns: minmax(11.5rem, 13.5rem) minmax(0, 1fr);
+  gap: 1.5rem 2.25rem;
+  padding: 1.75rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  transition: border-color 0.16s ease;
+}
+
+.release-entry:hover {
+  border-color: rgba(249, 115, 22, 0.35);
+}
+
+.release-entry.is-latest {
+  border-color: rgba(249, 115, 22, 0.45);
+  background: linear-gradient(180deg, rgba(249, 115, 22, 0.06), rgba(14, 19, 27, 0.94));
+}
+
+.release-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.55rem;
+  border-inline-end: 1px solid var(--border-subtle);
+  padding-inline-end: 1.5rem;
+}
+
+.release-tag {
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--accent-bright);
+  background: var(--accent-soft);
+  border: 1px solid rgba(249, 115, 22, 0.38);
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+}
+
+.release-tag.cyan {
+  color: var(--cyan);
+  background: rgba(56, 189, 248, 0.1);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.release-tag.emerald {
+  color: var(--emerald);
+  background: rgba(52, 211, 153, 0.1);
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.release-tag.muted {
+  color: var(--text-secondary);
+  background: rgba(148, 163, 184, 0.08);
+  border-color: var(--border-strong);
+}
+
+.release-date {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.release-kind {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.release-content h2 {
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2.2vw, 1.55rem);
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  margin: 0 0 0.7rem;
+}
+
+.release-summary {
+  margin: 0 0 1rem;
+  color: var(--text-secondary);
+  font-size: 0.96rem;
+  line-height: 1.65;
+}
+
+.release-list {
+  margin: 0;
+  padding-inline-start: 1.2rem;
+  display: grid;
+  gap: 0.48rem;
+  color: var(--text-secondary);
+  font-size: 0.94rem;
+  line-height: 1.62;
+}
+
+.release-list li::marker {
+  color: var(--accent-bright);
+}
+
+.release-list strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.release-list code {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  color: var(--cyan);
+  background: rgba(56, 189, 248, 0.09);
+  padding: 0.08rem 0.34rem;
+  border-radius: 4px;
+}
+
+.release-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-block-start: 1.15rem;
+}
+
+.release-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--accent-bright);
+  background: rgba(249, 115, 22, 0.08);
+  border: 1px solid rgba(249, 115, 22, 0.28);
+  padding: 0.32rem 0.68rem;
+  border-radius: var(--radius-sm);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.release-link:hover {
+  background: rgba(249, 115, 22, 0.16);
+  border-color: var(--accent-bright);
+}
+
+@media (width < 760px) {
+  .release-entry {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    padding: 1.35rem;
+  }
+
+  .release-rail {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--border-subtle);
+    padding-inline-end: 0;
+    padding-block-end: 0.9rem;
+  }
+}
