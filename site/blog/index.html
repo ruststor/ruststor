@@ -41,7 +41,7 @@
         <a class="site-logo" href="../" aria-label="RustStor home">
           <img class="logo-mark" src="../favicon-64.png?v=2" alt="" width="32" height="32" />
           <span>ruststor</span>
-          <span class="version-pill">v1.2.149</span>
+          <span class="version-pill">v1.12.0</span>
         </a>
 
         <nav class="site-nav" aria-label="Primary">
@@ -92,6 +92,28 @@
       <section class="article-body">
         <div class="container">
           <div class="post-grid">
+            <article class="post-card">
+              <div class="article-meta">
+                <span class="card-tag">Erasure Coding RS(4+2) &middot; NVMe DB Matrix</span>
+                <span>Published Dec 19, 2026</span>
+                <span>&middot; 7 min read</span>
+              </div>
+              <h2>
+                <a href="erasure-coding-rs42-nvme-performance/">
+                  High-Speed Erasure Coding <code>RS(4+2)</code> on Raw NVMe: Key Optimizations &amp; 42-Workload DB Matrix vs. <code>RF=3</code>
+                </a>
+              </h2>
+              <p>
+                Core read/write optimizations behind RustStor&rsquo;s crash-consistent <code>RS(4+2)</code> engine&mdash;delivering
+                <code>89.4&times;</code> faster degraded reads (<code>9,718 IOPS</code>), <code>&minus;73.6%</code> fewer
+                NVMe WAL flushes, and 64K random writes (<code>1.37&times;</code>) plus 256K sequential writes
+                (<code>3.00&times;</code>) ahead of 3-way replication across 42 bare-metal DB workloads.
+              </p>
+              <a class="card-link" href="erasure-coding-rs42-nvme-performance/">
+                Read the full technical deep dive &rarr;
+              </a>
+            </article>
+
             <article class="post-card">
               <div class="article-meta">
                 <span class="card-tag cyan">RDMA RoCEv2 &middot; Tokio Internals</span>

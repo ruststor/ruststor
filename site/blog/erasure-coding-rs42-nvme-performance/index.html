@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>High-Speed Erasure Coding RS(4+2) on Raw NVMe: Key Optimizations &amp; 42-Workload DB Matrix vs. RF=3 — RustStor Engineering</title>
+    <meta
+      name="description"
+      content="Core read/write data-path optimizations behind RustStor's crash-consistent RS(4+2) Erasure Coding engine: 89.4x faster degraded reads, -73.6% NVMe WAL flushes, and a 42-workload bare-metal DB matrix vs. RF=3."
+    />
+    <link rel="canonical" href="https://ruststor.com/blog/erasure-coding-rs42-nvme-performance/" />
+    <meta property="og:site_name" content="RustStor" />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://ruststor.com/blog/erasure-coding-rs42-nvme-performance/" />
+    <meta
+      property="og:title"
+      content="High-Speed Erasure Coding RS(4+2) on Raw NVMe: Key Optimizations &amp; 42-Workload DB Matrix vs. RF=3"
+    />
+    <meta
+      property="og:description"
+      content="Batched SIMD, sub-range shard reads, WAL-inline staging, 1-RTT lease-fenced writes, O(1) retention tracking, and 5/6 quorum completion — verified across 42 bare-metal DB workloads vs. RF=3."
+    />
+    <meta property="og:image" content="https://ruststor.com/blog/erasure-coding-rs42-nvme-performance/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="High-Speed Erasure Coding RS(4+2) on Raw NVMe — 42-Workload DB Matrix vs. RF=3" />
+    <meta
+      name="twitter:description"
+      content="89.4x faster degraded reads, 1.37x RF=3 on 64K RandWrite, 3.00x RF=3 on 256K SeqWrite, and -73.6% redundant NVMe WAL flushes on enterprise raw NVMe."
+    />
+    <meta name="twitter:image" content="https://ruststor.com/blog/erasure-coding-rs42-nvme-performance/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "High-Speed Erasure Coding RS(4+2) on Raw NVMe: Key Optimizations and 42-Workload DB Matrix vs. RF=3",
+        "datePublished": "2026-12-19",
+        "dateModified": "2026-12-19",
+        "author": { "@type": "Person", "name": "HoanNV" },
+        "publisher": { "@type": "Organization", "name": "RustStor", "url": "https://ruststor.com/" },
+        "mainEntityOfPage": "https://ruststor.com/blog/erasure-coding-rs42-nvme-performance/",
+        "image": "https://ruststor.com/blog/erasure-coding-rs42-nvme-performance/og-image.png"
+      }
+    </script>
+    <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-64.png?v=2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=2" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../../styles.css" />
+    <link rel="stylesheet" href="../blog.css" />
+    <script type="module" src="../../app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="site-logo" href="../../" aria-label="RustStor home">
+          <img class="logo-mark" src="../../favicon-64.png?v=2" alt="" width="32" height="32" />
+          <span>ruststor</span>
+          <span class="version-pill">v1.12.0</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary">
+          <button
+            class="menu-button"
+            type="button"
+            popovertarget="site-menu"
+            popovertargetaction="toggle"
+            aria-controls="site-menu"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" />
+            </svg>
+            <span>Menu</span>
+          </button>
+
+          <ul id="site-menu" class="site-menu" popover="auto">
+            <li><a href="../../#architecture">Architecture</a></li>
+            <li><a href="../../#benchmarks">Benchmarks</a></li>
+            <li><a href="../../#cli">CLI</a></li>
+            <li><a href="../../#ecosystem">OpenStack &amp; K8s</a></li>
+            <li><a href="../../#faq">FAQ</a></li>
+            <li><a href="../" aria-current="page">Blog</a></li>
+            <li>
+              <a class="nav-cta" href="https://github.com/ruststor/ruststor" target="_blank" rel="noopener noreferrer">
+                GitHub Docs &rarr;
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <article>
+        <header class="blog-hero">
+          <div class="container">
+            <div class="article-shell">
+              <nav class="breadcrumb" aria-label="Breadcrumb">
+                <a href="../../">RustStor</a>
+                <span aria-hidden="true">/</span>
+                <a href="../">Engineering Blog</a>
+                <span aria-hidden="true">/</span>
+                <span>Erasure Coding Performance</span>
+              </nav>
+
+              <h1 class="article-title">
+                High-Speed Erasure Coding <code>RS(4+2)</code> on Raw NVMe: Key Optimizations &amp; 42-Workload DB Matrix vs. <code>RF=3</code>
+              </h1>
+
+              <p class="article-subtitle">
+                Erasure Coding cuts raw NVMe overhead in half (<code>1.5&times;</code> vs. <code>3.0&times;</code>) while
+                keeping 2-OSD fault tolerance, yet most distributed block engines pay a steep latency tax on database I/O.
+                Here are the core optimizations behind RustStor&rsquo;s crash-consistent <code>RS(4+2)</code> engine&mdash;and
+                verified bare-metal results where EC reaches <strong>1.37&times;&ndash;3.00&times; the write throughput of
+                3-way replication</strong>.
+              </p>
+
+              <div class="article-meta">
+                <span>By <strong>HoanNV</strong> (RustStor)</span>
+                <span>&middot;</span>
+                <time datetime="2026-12-19">December 19, 2026</time>
+                <span>&middot;</span>
+                <span>7 min read</span>
+                <span>&middot;</span>
+                <a href="https://github.com/ruststor/ruststor/blob/main/docs/benchmarks/05-erasure-coding-and-rs64-compression.md" target="_blank" rel="noopener noreferrer">
+                  EC &amp; RS64 Benchmark Specs &rarr;
+                </a>
+              </div>
+
+              <div class="article-stat-strip">
+                <div class="stat-pill">
+                  <div class="val cyan">89.4&times;</div>
+                  <div class="lbl">Degraded 5/6 64K Read IOPS</div>
+                </div>
+                <div class="stat-pill">
+                  <div class="val accent">1.37&times; RF=3</div>
+                  <div class="lbl">64K RandWrite (EC 64K, 2.7&times; P99)</div>
+                </div>
+                <div class="stat-pill">
+                  <div class="val accent">3.00&times; RF=3</div>
+                  <div class="lbl">256K SeqWrite (1,858 MB/s)</div>
+                </div>
+                <div class="stat-pill">
+                  <div class="val emerald">&minus;73.6%</div>
+                  <div class="lbl">Redundant NVMe WAL Flushes</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div class="article-body">
+          <div class="container">
+            <div class="prose">
+              <h2>1. Closing the Gap Between Erasure Coding and 3-Way Replication</h2>
+              <p>
+                <strong>Reed-Solomon <code>RS(4+2)</code></strong> delivers the exact same <strong>2-simultaneous-OSD fault
+                tolerance</strong> as 3-way replication (<code>RF=3</code>) while doubling usable capacity on the same drives
+                (<code>66.7%</code> usable / <code>1.5&times;</code> raw overhead vs. <code>33.3%</code> / <code>3.0&times;</code>).
+                RustStor pairs <code>RS(4+2)</code> with a <strong>versioned dual-slot Copy-on-Write shard engine</strong>
+                (monotonic generations, dual CRC32C checksums, and two-phase stage-commit) to eliminate the classic RAID/EC
+                write hole with <strong>0% torn reads</strong> across all crash points.
+              </p>
+              <p>
+                Historically, crash-consistent EC paid a heavy latency penalty on database I/O: whole-chunk reads, per-stripe
+                Galois matrix setup, three sequential network round trips, three blocking NVMe flushes per OSD, and tail stalls
+                on the slowest shard. Rather than relegating EC to cold archives, we systematically eliminated each bottleneck
+                across the read, write, and WAL commit paths.
+              </p>
+
+              <div class="callout cyan">
+                <p class="callout-title">Bare-Metal Testbed &amp; Verification Scope</p>
+                <p>
+                  All numbers below were measured live on a dedicated bare-metal lab node (<code>bench-node-1</code>) with
+                  <strong>6&times; raw unmounted 15.36 TB Enterprise PCIe NVMe</strong> drives (<code>92.16 TB</code> raw),
+                  6 distinct OSDs on RustStor&rsquo;s <code>RSDISK01</code> zero-filesystem raw layout, <code>io_uring</code>,
+                  encrypted <code>QUIC</code> transport, balanced durability, and <strong>100% centralized OpenRaft
+                  configuration</strong>. Database tests ran via <code>nbd-server</code> + <code>fio --ioengine=nbd</code>
+                  across 3 pre-filled volumes (<code>RF=3</code>, <code>EC 64K</code>, and <code>EC 256K</code>; 32 PGs/pool,
+                  <code>100% active+clean</code>), completing all <strong>42/42 workloads with <code>err=0</code></strong>.
+                </p>
+              </div>
+
+              <h2>2. Core Read &amp; Write Path Optimizations</h2>
+
+              <h3>Read &amp; Degraded Recovery Path</h3>
+              <ul>
+                <li>
+                  <strong>Single-pass batched SIMD encoding &amp; reconstruction:</strong> Replaced 256&times; per-stripe
+                  Galois matrix initialization per 4 MiB chunk (~<code>33.5 ms</code> CPU overhead on degraded reads) with a
+                  single contiguous multi-stripe SIMD pass.
+                </li>
+                <li>
+                  <strong>Sub-range EC shard reads:</strong> Transfers strictly the requested stripe window instead of whole
+                  object prefixes&mdash;cutting small-read network payload by <strong>up to 64&times;</strong> while enforcing
+                  single-generation consistency on the OSD and preserving rolling-upgrade fallback.
+                </li>
+                <li>
+                  <strong>Async background read-repair &amp; EC PG isolation:</strong> Deduplicated, bounded background healing
+                  repairs stale shards off the foreground read path, while EC placement groups stay strictly isolated from
+                  replicated WAL catchup.
+                </li>
+              </ul>
+
+              <h3>Write &amp; Durability Path (3-Flush / 3-RTT &rarr; 1-RTT + 1 WAL Group-Commit)</h3>
+              <div class="tier-stack" role="list" aria-label="Core EC write-path optimizations">
+                <div class="tier-box" role="listitem">
+                  <div class="tier-head">
+                    <span class="tier-label">1. WAL-Inline Staging &amp; Piggybacked Commits</span>
+                    <span class="tier-window">1 WAL group-commit &middot; &minus;73.6% NVMe flushes</span>
+                  </div>
+                  <p>
+                    Small EC shards (covering both <code>64K</code> and <code>256K</code> volume stripes) fold directly into
+                    a single WAL group-commit instead of issuing a separate data-region allocation and flush on the hot path.
+                    Tiny (~32 B) commit markers piggyback onto adjacent stage flushes under strict WAL FIFO ordering instead
+                    of waking the flusher independently, eliminating <strong>73.6%</strong> of redundant NVMe device flushes.
+                  </p>
+                </div>
+
+                <div class="tier-box highlight" role="listitem">
+                  <div class="tier-head">
+                    <span class="tier-label">2. 1-RTT Lease-Fenced Writes, RMW Cache &amp; Blind Overwrites</span>
+                    <span class="tier-window">128 MiB RMW cache &middot; 0 read RTT on full stripes</span>
+                  </div>
+                  <p>
+                    A bounded <code>128 MiB</code> client-side read-modify-write cache eliminates the initial read round trip
+                    on hot 4K&ndash;16K pages (multi-client safe via OSD generation fencing), while optimistic blind overwrites
+                    skip reads completely on full <code>64K</code> / <code>256K</code> / <code>4 MiB</code> chunks. On
+                    exclusive-lease volumes, Phase 1 durability completes in <strong>1 RTT</strong> with strictly ordered
+                    asynchronous commit finalization.
+                  </p>
+                </div>
+
+                <div class="tier-box" role="listitem">
+                  <div class="tier-head">
+                    <span class="tier-label">3. 5/6 Quorum Tail Cutting &amp; O(1) Retention Tracking</span>
+                    <span class="tier-window">&minus;78.3% commit latency &middot; &minus;58.1% scheduler queue</span>
+                  </div>
+                  <p>
+                    Exclusive-lease writes return as soon as <strong><code>5/6</code> (<code>k + 1</code>)</strong> shards are
+                    durable on WAL&mdash;removing the 6th straggler OSD tail (previously <code>23.3%</code> of write latency)
+                    while the in-flight 6th shard drains cleanly into tracked background commit. On the OSD, replacing an O(N)
+                    per-commit write-cache scan (<code>14.1%</code> of CPU) with an <strong>O(1) retention-floor fast path</strong>
+                    cut commit handler latency from <code>23 &micro;s</code> to <strong><code>5 &micro;s</code></strong>.
+                  </p>
+                </div>
+
+                <div class="tier-box" role="listitem">
+                  <div class="tier-head">
+                    <span class="tier-label">4. In-Place Extent Reuse</span>
+                    <span class="tier-window">Eliminated 3.40 GiB NVMe TRIM storm</span>
+                  </div>
+                  <p>
+                    Reusing stable-size inline extents in place eliminated the <strong><code>3.40 GiB</code> NVMe TRIM
+                    storm</strong> and per-overwrite allocator churn during sustained database writes while preserving 100%
+                    WAL crash recovery.
+                  </p>
+                </div>
+              </div>
+
+              <h2>3. Verified Optimization Impact (Before vs. After)</h2>
+              <p>
+                Measured head-to-head on the same 6-OSD enterprise NVMe rig before and after these data-path optimizations:
+              </p>
+
+              <div tabindex="0" role="region" aria-labelledby="ec-impact-caption" class="table-wrapper">
+                <table
+                  class="data-table"
+                  style="--label-2: 'Baseline'; --label-3: 'Optimized (v1.12.0)'; --label-4: 'Improvement'"
+                >
+                  <caption id="ec-impact-caption">
+                    RustStor EC RS(4+2) Before vs. After Optimization Summary (6&times; Enterprise NVMe, err=0)
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Workload / Metric</th>
+                      <th scope="col">Baseline</th>
+                      <th scope="col">Optimized (v1.12.0)</th>
+                      <th scope="col">Improvement</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">Healthy 6/6 &middot; 64K Read/Verify (4W)</th>
+                      <td>1,478.9 IOPS<br /><span class="cell-sub">P50 2.12 ms &middot; P99 7.46 ms</span></td>
+                      <td><strong>17,017.5 IOPS</strong> (1,064 MB/s)<br /><span class="cell-sub">P50 185 &micro;s &middot; P99 452 &micro;s</span></td>
+                      <td><code>11.5&times; IOPS</code><br /><span class="cell-sub">16.5&times; P99</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Degraded 5/6 (<code>SIGKILL</code>) &middot; 64K Verify (4W)</th>
+                      <td>108.7 IOPS<br /><span class="cell-sub">P50 33.53 ms &middot; P99 116.7 ms</span></td>
+                      <td><strong>9,718.3 IOPS</strong> (607.4 MB/s)<br /><span class="cell-sub">P50 323 &micro;s &middot; P99 648 &micro;s</span></td>
+                      <td><code>89.4&times; IOPS</code><br /><span class="cell-sub">103.8&times; P50 &middot; 180&times; P99</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Post-Recovery (stale OSD) &middot; 64K Verify (4W)</th>
+                      <td>116.1 IOPS<br /><span class="cell-sub">P50 34.05 ms</span></td>
+                      <td><strong>3,061.0 IOPS</strong> (191.3 MB/s)<br /><span class="cell-sub">P50 158 &micro;s</span></td>
+                      <td><code>26.4&times; IOPS</code><br /><span class="cell-sub">215.5&times; P50</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row"><code>EC 64K</code> &middot; 4K RandWrite (<code>QD=16</code>)</th>
+                      <td>8,469 IOPS<br /><span class="cell-sub">P50 1.79 ms &middot; P99 3.49 ms</span></td>
+                      <td><strong>19,650 IOPS</strong><br /><span class="cell-sub">P50 766 &micro;s &middot; P99 1.75 ms</span></td>
+                      <td><code>2.32&times; IOPS</code><br /><span class="cell-sub">&minus;57.2% P50</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row"><code>EC 64K</code> &middot; 64K RandWrite (<code>QD=16</code>)</th>
+                      <td>8,512 IOPS (532 MB/s)<br /><span class="cell-sub">P50 1.81 ms &middot; P99 3.00 ms</span></td>
+                      <td><strong>19,003 IOPS (1,188 MB/s)</strong><br /><span class="cell-sub">P50 799 &micro;s &middot; P99 1.40 ms</span></td>
+                      <td><code>2.23&times; IOPS</code><br /><span class="cell-sub">&minus;53.3% P99</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row"><code>EC 64K</code> &middot; 8K PG / 16K MySQL 70/30 (<code>QD=16</code>)</th>
+                      <td>21.6k / 21.5k IOPS<br /><span class="cell-sub">W P50 1.75 ms &middot; P99 ~3.3 ms</span></td>
+                      <td><strong>45.9k / 45.5k IOPS</strong> (710 MB/s)<br /><span class="cell-sub">W P50 537 &micro;s &middot; P99 ~1.04 ms</span></td>
+                      <td><code>2.12&times; IOPS</code><br /><span class="cell-sub">&minus;69% W P50</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row"><code>EC 256K</code> &middot; 256K SeqWrite (<code>QD=8</code>)</th>
+                      <td>896.3 MB/s<br /><span class="cell-sub">P50 2.18 ms &middot; P99 3.06 ms</span></td>
+                      <td><strong>1,857.6 MB/s</strong> (7,430 IOPS)<br /><span class="cell-sub">P50 1.03 ms &middot; P99 1.53 ms</span></td>
+                      <td><code>2.07&times; BW</code><br /><span class="cell-sub">&minus;50.0% P99</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Per-OSD Efficiency (4K <code>QD=16</code>)</th>
+                      <td>23 &micro;s commit &middot; 43 &micro;s sched<br /><span class="cell-sub">132,290 NVMe flushes / 10s</span></td>
+                      <td><strong>5 &micro;s</strong> commit &middot; <strong>18 &micro;s</strong> sched<br /><span class="cell-sub"><strong>34,968</strong> NVMe flushes / 10s</span></td>
+                      <td><code>&minus;78.3%</code> commit<br /><span class="cell-sub">&minus;73.6% flushes</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <p>
+                Healthy 4K random reads on <code>RS(4+2)</code> reach <strong><code>48,766 IOPS</code></strong> at
+                <code>80 &micro;s</code> P50 (<code>106 &micro;s</code> P99), degraded 5/6 4K reads sustain
+                <strong><code>15,647 IOPS</code></strong> at <code>242 &micro;s</code> P50, and 4 MiB full-chunk blind
+                overwrites run at <strong><code>1,193.8 MB/s</code></strong> healthy (<code>1,119.6 MB/s</code> degraded 5/6)
+                with zero errors.
+              </p>
+
+              <h2>4. 42-Workload Database Matrix: <code>RF=3</code> vs. <code>EC 64K</code> vs. <code>EC 256K</code></h2>
+              <p>
+                Head-to-head comparison across all three storage pool profiles on the same 6 enterprise NVMe drives, showing
+                both where Erasure Coding outperforms 3-way replication and where <code>RF=3</code> remains the right tool:
+              </p>
+
+              <h3>4.1 Random Write &amp; Mixed OLTP 70/30 (<code>QD=16</code>)</h3>
+              <div tabindex="0" role="region" aria-labelledby="matrix-write-caption" class="table-wrapper">
+                <table
+                  class="data-table"
+                  style="--label-2: 'RF=3 (33.3% usable)'; --label-3: 'EC 4+2 64K (66.7%)'; --label-4: 'EC 4+2 256K (66.7%)'; --label-5: 'Best EC vs RF=3'"
+                >
+                  <caption id="matrix-write-caption">
+                    Database Random Write &amp; Mixed 70/30 Matrix (6&times; Enterprise NVMe, NBD + fio, QD=16, err=0)
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">DB Workload</th>
+                      <th scope="col">RF=3 (4 MiB)</th>
+                      <th scope="col">EC 4+2 (64K)</th>
+                      <th scope="col">EC 4+2 (256K)</th>
+                      <th scope="col">EC vs. RF=3</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">SQLite / OLTP 4K Write</th>
+                      <td><strong>53,081 IOPS</strong><br /><span class="cell-sub">P50 259 &micro;s</span></td>
+                      <td>19,650 IOPS<br /><span class="cell-sub">P50 766 &micro;s &middot; P99 1.75 ms</span></td>
+                      <td>9,590 IOPS<br /><span class="cell-sub">P50 1.57 ms &middot; P99 4.15 ms</span></td>
+                      <td><code>37.0%</code> IOPS<br /><span class="cell-sub">RF=3 wins 4K pure W</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">RocksDB / Mongo 64K Write</th>
+                      <td>13,834 IOPS (865 MB/s)<br /><span class="cell-sub">P99 3.82 ms</span></td>
+                      <td><strong>19,003 IOPS (1,188 MB/s)</strong><br /><span class="cell-sub">P50 799 &micro;s &middot; P99 1.40 ms</span></td>
+                      <td>9,592 IOPS (600 MB/s)<br /><span class="cell-sub">P99 3.95 ms</span></td>
+                      <td><code>1.37&times; faster</code><br /><span class="cell-sub">2.7&times; better P99</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">PostgreSQL 8K 70/30</th>
+                      <td><strong>88,448 IOPS</strong><br /><span class="cell-sub">W P50 243 &micro;s</span></td>
+                      <td><strong>45,914 IOPS</strong><br /><span class="cell-sub">R P99 485 &micro;s &middot; W 537/1,057 &micro;s</span></td>
+                      <td>25,766 IOPS<br /><span class="cell-sub">W 1.09 / 2.61 ms</span></td>
+                      <td><code>51.9%</code> IOPS<br /><span class="cell-sub">at 0.5&times; raw cost</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">MySQL InnoDB 16K 70/30</th>
+                      <td><strong>75,253 IOPS</strong><br /><span class="cell-sub">1,176 MB/s</span></td>
+                      <td><strong>45,466 IOPS</strong> (710 MB/s)<br /><span class="cell-sub">R P99 465 &micro;s &middot; W 537/1,028 &micro;s</span></td>
+                      <td>25,672 IOPS<br /><span class="cell-sub">W 1.09 / 2.57 ms</span></td>
+                      <td><code>60.4%</code> IOPS<br /><span class="cell-sub">~1 ms write P99</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">RocksDB 64K 70/30</th>
+                      <td>36,677 IOPS (2,292 MB/s)<br /><span class="cell-sub">W P99 2.41 ms</span></td>
+                      <td><strong>29,534 IOPS (1,846 MB/s)</strong><br /><span class="cell-sub">W P50 700 &micro;s &middot; W P99 1.30 ms</span></td>
+                      <td>19,948 IOPS (1,247 MB/s)<br /><span class="cell-sub">W P50 1.35 ms</span></td>
+                      <td><code>80.5%</code> IOPS<br /><span class="cell-sub">46% lower W P99</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <h3>4.2 Random Read (<code>QD=16</code>) &amp; Sequential Checkpoint / Full-Scan (<code>QD=4/8</code>)</h3>
+              <div tabindex="0" role="region" aria-labelledby="matrix-read-seq-caption" class="table-wrapper">
+                <table
+                  class="data-table"
+                  style="--label-2: 'RF=3 (33.3% usable)'; --label-3: 'EC 4+2 64K (66.7%)'; --label-4: 'EC 4+2 256K (66.7%)'; --label-5: 'Best EC vs RF=3'"
+                >
+                  <caption id="matrix-read-seq-caption">
+                    Database Point-Lookup Random Reads &amp; Sequential Checkpoint / Table-Scan Throughput (6&times; Enterprise NVMe)
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">DB Workload</th>
+                      <th scope="col">RF=3 (4 MiB)</th>
+                      <th scope="col">EC 4+2 (64K)</th>
+                      <th scope="col">EC 4+2 (256K)</th>
+                      <th scope="col">EC vs. RF=3</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">4K RandRead (<code>QD=16</code>)</th>
+                      <td>129k IOPS<br /><span class="cell-sub">P50 119 &micro;s</span></td>
+                      <td>79.7k IOPS<br /><span class="cell-sub">P50 196 &micro;s</span></td>
+                      <td><strong>79.7k IOPS</strong><br /><span class="cell-sub">P50 196 &micro;s</span></td>
+                      <td><code>61.4%</code><br /><span class="cell-sub">stripe-size flat</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">16K RandRead (<code>QD=16</code>)</th>
+                      <td>100k IOPS<br /><span class="cell-sub">P50 155 &micro;s</span></td>
+                      <td>69.6k IOPS<br /><span class="cell-sub">P50 228 &micro;s</span></td>
+                      <td><strong>70.1k IOPS</strong><br /><span class="cell-sub">P50 228 &micro;s</span></td>
+                      <td><code>70.4%</code><br /><span class="cell-sub">sub-0.23 ms P50</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">64K RandRead (<code>QD=16</code>)</th>
+                      <td>42k IOPS<br /><span class="cell-sub">P50 403 &micro;s</span></td>
+                      <td>32.1k IOPS<br /><span class="cell-sub">P50 514 &micro;s</span></td>
+                      <td><strong>32.9k IOPS</strong><br /><span class="cell-sub">P50 502 &micro;s</span></td>
+                      <td><code>82.1%</code><br /><span class="cell-sub">&gt;2.0 GB/s</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">256K Checkpoint SeqWrite (<code>QD=8</code>)</th>
+                      <td>619 MB/s<br /><span class="cell-sub">P99 7.18 ms</span></td>
+                      <td>889.7 MB/s<br /><span class="cell-sub">P50 2.18 ms &middot; P99 3.36 ms</span></td>
+                      <td><strong>1,857.6 MB/s</strong> (7,430 IOPS)<br /><span class="cell-sub">P50 1.03 ms &middot; P99 1.53 ms</span></td>
+                      <td><code>3.00&times; faster</code><br /><span class="cell-sub">4.68&times; better P99</span></td>
+                    </tr>
+                    <tr>
+                      <th scope="row">1M Full-Scan SeqRead (<code>QD=4</code>)</th>
+                      <td>1,821&ndash;2,525 MB/s<br /><span class="cell-sub">P50 1.37 ms</span></td>
+                      <td>2,126.2 MB/s<br /><span class="cell-sub">P50 1.88 ms &middot; P99 2.31 ms</span></td>
+                      <td><strong>3,010.5&ndash;3,150.7 MB/s</strong><br /><span class="cell-sub">P50 1.16&ndash;1.22 ms</span></td>
+                      <td><code>1.25&times;&ndash;1.65&times;</code><br /><span class="cell-sub">beats RF=3</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="callout emerald">
+                <p class="callout-title">Production Pool Selection Guide &amp; Next Milestone</p>
+                <p>
+                  <strong>&bull; Write-heavy OLTP (<code>&lt; 1 ms</code> pure 4K/8K write P99):</strong> Use <strong><code>RF=3</code></strong> (<code>53k</code> 4K write IOPS, <code>88k</code> PG 70/30).<br />
+                  <strong>&bull; Balanced PostgreSQL, MySQL, RocksDB &amp; MongoDB at half the raw NVMe cost:</strong> Use <strong><code>EC 4+2 --stripe-size 64K</code></strong> (<code>45k+</code> mixed 70/30 IOPS with ~<code>1.0 ms</code> write P99, and <code>1.37&times;</code> faster 64K random writes than <code>RF=3</code>).<br />
+                  <strong>&bull; OLAP, ClickHouse, Time-Series, Checkpoints &amp; Compaction:</strong> Use <strong><code>EC 4+2 --stripe-size 256K</code></strong> (<strong><code>3.00&times;</code></strong> faster sequential writes at <code>1,858 MB/s</code> and <code>&gt;3.0 GB/s</code> full scans at <code>66.7%</code> usable capacity).<br />
+                  <strong>&bull; Next on the roadmap:</strong> Sub-stripe partial / parity-delta overwrites&mdash;cutting per-4K write amplification from 6 shards (<code>96/384 KiB</code>) down to 3 shards (<code>12 KiB</code>) to push 4K EC random writes into the <strong><code>35k&ndash;45k IOPS</code></strong> band.
+                </p>
+              </div>
+
+              <div class="cta-box article-cta">
+                <div class="cta-copy">
+                  <h2>Inspect the Erasure Coding &amp; RS64 architecture docs.</h2>
+                  <p>
+                    Review the Reed-Solomon microbenchmarks, dual-slot crash-consistency guarantees, and bare-metal cluster results on GitHub.
+                  </p>
+                </div>
+                <div class="hero-actions" style="margin: 0">
+                  <a class="btn btn-primary" href="https://github.com/ruststor/ruststor/blob/main/docs/benchmarks/05-erasure-coding-and-rs64-compression.md" target="_blank" rel="noopener noreferrer">
+                    Read 05-erasure-coding-and-rs64-compression.md
+                  </a>
+                  <a class="btn btn-secondary" href="../o1-snapshot-lineage-and-rs64/">
+                    Related: O(1) Snapshots &amp; RS64 &rarr;
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-inner">
+          <div>
+            <strong style="color: var(--text-primary)">RustStor</strong> &mdash; Block Storage. Never Blocked.<br />
+            Copyright &copy; 2026 HoanNV (RustStor). All Rights Reserved.
+          </div>
+          <div class="footer-links">
+            <a href="../../">Home</a>
+            <a href="../">Blog</a>
+            <a href="https://github.com/ruststor" target="_blank" rel="noopener noreferrer">GitHub Org</a>
+            <a href="mailto:contact@ruststor.com">Contact</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
